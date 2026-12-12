@@ -16,6 +16,7 @@ const { preprocessImageBuffer } = require("./src/modules/ocr-processing/preproce
 const { applyPostProcessing, extractEntities } = require("./src/modules/ocr-processing/postprocess");
 const { detectTextZones } = require("./src/modules/ocr-processing/zone-detect");
 const zonesModule = require("./src/modules/ocr-processing/zones");
+const { isBmp, decodeBmpToPng } = require("./src/modules/ocr-processing/bmp");
 
 const app = express();
 
@@ -30,7 +31,7 @@ const CORS_ORIGINS = process.env.CORS_ORIGINS
   ? process.env.CORS_ORIGINS.split(",").map((o) => o.trim())
   : ["http://localhost:3000", "http://localhost:5000"];
 
-const ALLOWED_IMAGE_TYPES = ["image/png", "image/jpeg", "image/tiff", "image/bmp"];
+const ALLOWED_IMAGE_TYPES = ["image/png", "image/jpeg", "image/tiff", "image/bmp", "image/x-bmp", "image/x-ms-bmp"];
 const ALLOWED_EXTENSIONS = [".png", ".jpg", ".jpeg", ".tiff", ".bmp", ".pdf"];
 const VALID_LANGUAGES = ["eng", "ara", "fra", "eng+ara", "eng+fra", "ara+fra", "eng+ara+fra"];
 
@@ -115,6 +116,20 @@ function validateFileSize(file) {
 async function validateImageContent(filePath) {
   const ext = path.extname(filePath).toLowerCase();
   if (ext === ".pdf") return null;
+  try {
+    // sharp cannot decode BMP; transcode in place to PNG so validation
+    // and every downstream sharp-based step works for .bmp uploads.
+    const raw = fs.readFileSync(filePath);
+    if (isBmp(raw)) {
+      try {
+        fs.writeFileSync(filePath, await decodeBmpToPng(raw));
+      } catch (err) {
+        return `Unsupported BMP image: ${err.message}`;
+      }
+    }
+  } catch {
+    // Fall through to the sharp validation below.
+  }
   try {
     const metadata = await sharp(filePath).metadata();
     if (!metadata.format) {

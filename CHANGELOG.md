@@ -50,6 +50,16 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   require explicit listing in `CORS_ORIGINS`. Tests in
   `tests/security-compat.test.js`; verified with headless Edge (CDP)
   image + PDF preview flows.
+- **BMP uploads rejected despite being an advertised format** — `.bmp`
+  was in the extension/MIME allowlists, but sharp cannot decode BMP,
+  so every BMP upload failed content validation with HTTP 400 (and
+  browsers sending `image/x-ms-bmp` were rejected by the MIME check).
+  BMP inputs are now transcoded to PNG before the sharp pipeline
+  (`src/modules/ocr-processing/bmp.js`, wired into content validation
+  in both entry points and `preprocessImageBuffer`); `image/x-bmp` /
+  `image/x-ms-bmp` MIME aliases accepted. Found by the samples
+  accuracy sweep (`samples/ACCURACY-REPORT.md`): after the fix,
+  PNG/JPG/TIFF/BMP all OCR exact (CER 0%) at the expected language.
 
 ### Changed (repository organisation, branch `chore/repository-organisation`)
 

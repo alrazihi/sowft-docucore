@@ -6,6 +6,7 @@
  */
 const sharp = require("sharp");
 const { otsuThreshold, binarize, estimateSkewAngle } = require("./pixel-ops");
+const { isBmp, decodeBmpToPng } = require("./bmp");
 
 const DEFAULT_PREPROCESS_OPTIONS = {
   width: 2000,
@@ -43,7 +44,8 @@ function normalizePreprocessOptions(options = {}) {
 }
 
 async function estimateDeskewCorrection(buffer) {
-  const { data, info } = await sharp(buffer)
+  const src = isBmp(buffer) ? await decodeBmpToPng(buffer) : buffer;
+  const { data, info } = await sharp(src)
     .resize({ width: 800, withoutEnlargement: true })
     .grayscale()
     .raw()
@@ -61,6 +63,12 @@ async function preprocessImageBuffer(input, options = {}) {
   const steps = [];
   let skewAngle = null;
   let buf = Buffer.isBuffer(input) ? input : Buffer.from(input);
+
+  // sharp cannot decode BMP (an advertised upload format); transcode first.
+  if (isBmp(buf)) {
+    buf = await decodeBmpToPng(buf);
+    steps.push("bmp-decode");
+  }
 
   if (o.deskew) {
     try {

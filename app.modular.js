@@ -33,7 +33,7 @@ const CORS_ORIGINS = process.env.CORS_ORIGINS
   : ["http://localhost:3000", "http://localhost:5000"];
 
 const ALLOWED_EXTENSIONS = [".png", ".jpg", ".jpeg", ".tiff", ".bmp", ".pdf"];
-const ALLOWED_IMAGE_TYPES = ["image/png", "image/jpeg", "image/tiff", "image/bmp"];
+const ALLOWED_IMAGE_TYPES = ["image/png", "image/jpeg", "image/tiff", "image/bmp", "image/x-bmp", "image/x-ms-bmp"];
 
 function isLoopbackOrigin(origin) {
   try {
@@ -121,6 +121,21 @@ async function validateImageContent(filePath) {
   const ext = path.extname(filePath).toLowerCase();
   if (ext === ".pdf") return null;
   const sharp = require("sharp");
+  const { isBmp, decodeBmpToPng } = require("./src/modules/ocr-processing/bmp");
+  try {
+    // sharp cannot decode BMP; transcode in place to PNG so validation
+    // and every downstream sharp-based step works for .bmp uploads.
+    const raw = fs.readFileSync(filePath);
+    if (isBmp(raw)) {
+      try {
+        fs.writeFileSync(filePath, await decodeBmpToPng(raw));
+      } catch (err) {
+        return `Unsupported BMP image: ${err.message}`;
+      }
+    }
+  } catch {
+    // Fall through to the sharp validation below.
+  }
   try {
     const metadata = await sharp(filePath).metadata();
     if (!metadata.format) return "Unable to determine image format";

@@ -65,6 +65,37 @@ async function makeTextImagePng() {
   return sharp(Buffer.from(svg)).png().toBuffer();
 }
 
+// Encode a PNG buffer as a 24-bit BMP (bottom-up BGR rows padded to 4 bytes).
+async function makeBmpFromPng(pngBuffer) {
+  const { data, info } = await sharp(pngBuffer).raw().toBuffer({ resolveWithObject: true });
+  const { width, height, channels } = info;
+  const rowSize = Math.floor((24 * width + 31) / 32) * 4;
+  const pixelSize = rowSize * height;
+  const fileSize = 54 + pixelSize;
+  const buf = Buffer.alloc(fileSize);
+  buf.write("BM", 0, "ascii");
+  buf.writeUInt32LE(fileSize, 2);
+  buf.writeUInt32LE(54, 10);
+  buf.writeUInt32LE(40, 14);
+  buf.writeInt32LE(width, 18);
+  buf.writeInt32LE(height, 22);
+  buf.writeUInt16LE(1, 26);
+  buf.writeUInt16LE(24, 28);
+  buf.writeUInt32LE(pixelSize, 34);
+  for (let y = 0; y < height; y++) {
+    const srcRow = (height - 1 - y) * width * channels;
+    const dstRow = 54 + y * rowSize;
+    for (let x = 0; x < width; x++) {
+      const s = srcRow + x * channels;
+      const d = dstRow + x * 3;
+      buf[d] = data[s + 2];
+      buf[d + 1] = data[s + 1];
+      buf[d + 2] = data[s];
+    }
+  }
+  return buf;
+}
+
 async function postOcr(buffer, filename, contentType, lang) {
   const form = new FormData();
   form.append("file", new Blob([buffer], { type: contentType }), filename);
@@ -124,5 +155,34 @@ describe("OCR pipeline (real requests)", () => {
         assert.match(body.text, /hello/i, `eng: expected to recognize rendered text, got ${JSON.stringify(body.text)}`);
       }
     }
+  });
+
+  it("decodeBmpToPng transcodes a 24-bit BMP to PNG", async () => {
+    const { isBmp, decodeBmpToPng } = require("../src/modules/ocr-processing/bmp");
+    const bmp = await makeBmpFromPng(await makeTextImagePng());
+    assert.ok(isBmp(bmp));
+    const png = await decodeBmpToPng(bmp);
+    assert.strictEqual(png.subarray(0, 4).toString("hex"), "89504e47");
+    const meta = await sharp(png).metadata();
+    assert.strictEqual(meta.format, "png");
+    await assert.rejects(decodeBmpToPng(Buffer.from("not a bmp")), /Not a BMP/);
+  });
+
+  // .bmp is an advertised upload format, but sharp cannot decode BMP:
+  // uploads must be transcoded before the sharp pipeline (regression:
+  // every BMP upload previously failed with HTTP 400).
+  it("POST /ocr OCRs a BMP upload", { timeout: 300000 }, async () => {
+    const bmp = await makeBmpFromPng(await makeTextImagePng());
+    assert.ok(bmp.length >= 1024, "fixture must pass MIN_FILE_SIZE");
+    const { status, body } = await postOcr(bmp, "fixture.bmp", "image/bmp", "eng");
+    assert.strictEqual(status, 200, `expected 200, got ${status} (${body.error || ""})`);
+    assert.match(body.text, /hello/i, `expected recognized text, got ${JSON.stringify(body.text)}`);
+  });
+
+  it("POST /ocr accepts the image/x-ms-bmp MIME alias", { timeout: 300000 }, async () => {
+    const bmp = await makeBmpFromPng(await makeTextImagePng());
+    const { status, body } = await postOcr(bmp, "fixture.bmp", "image/x-ms-bmp", "eng");
+    assert.strictEqual(status, 200, `expected 200, got ${status} (${body.error || ""})`);
+    assert.match(body.text, /hello/i);
   });
 });
