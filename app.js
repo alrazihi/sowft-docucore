@@ -41,7 +41,17 @@ const corsOptions = {
   allowedHeaders: ["Content-Type", "Authorization", "x-api-key"],
 };
 
-app.use(helmet());
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      // OCR Studio previews the selected file via URL.createObjectURL
+      // (blob:) in an <img> for images and an <iframe> for PDFs.
+      imgSrc: ["'self'", "data:", "blob:"],
+      frameSrc: ["'self'", "blob:"],
+      childSrc: ["'self'", "blob:"],
+    },
+  },
+}));
 app.use(cors(corsOptions));
 app.use(morgan("combined"));
 app.use(express.json({ limit: "10mb" }));
@@ -149,7 +159,13 @@ const upload = multer({
 });
 
 // Serve the enterprise OCR UI from public/ui/
-app.use(express.static(path.join(__dirname, "public", "ui")));
+// no-cache on code assets so browsers revalidate after UI fixes instead of
+// running stale JS from heuristic cache.
+app.use(express.static(path.join(__dirname, "public", "ui"), {
+  setHeaders(res, filePath) {
+    if (/\.(js|css|html)$/.test(filePath)) res.setHeader("Cache-Control", "no-cache");
+  },
+}));
 
 let scheduler = null;
 
@@ -253,9 +269,32 @@ function buildOcrResponse(result, lang, arabicOptions = {}) {
 
 const api = { runOcr, extractPdfText, getScheduler, buildOcrResponse, preprocessImage };
 
+// Optional local-dev convenience: when UI_DEV_API_KEY is set, seed this
+// browser's API key (localStorage "sowftApiKey", read by js/api.js) so a
+// loopback dev server works in the UI without manual key entry. Served
+// only to loopback Host + loopback peer requests, never cached, and the
+// env var is unset in real deployments. Without it this is an empty stub.
+function isLoopbackPeer(req) {
+  const remote = (req.socket && req.socket.remoteAddress) || "";
+  return remote === "127.0.0.1" || remote === "::1" || remote === "::ffff:127.0.0.1";
+}
+
+app.get("/js/dev-seed.js", (req, res) => {
+  const devKey = process.env.UI_DEV_API_KEY;
+  const host = req.hostname || "";
+  const loopbackHost = host === "localhost" || host === "127.0.0.1" || host === "::1";
+  res.type("application/javascript").setHeader("Cache-Control", "no-store");
+  if (devKey && loopbackHost && isLoopbackPeer(req)) {
+    res.send(`try{localStorage.setItem("sowftApiKey",${JSON.stringify(devKey)})}catch(e){}\n`);
+  } else {
+    res.send("/* no dev API key configured */\n");
+  }
+});
+
 app.get("/", (req, res) => {
   const p = path.join(__dirname, "public", "ui", "index.html");
   if (fs.existsSync(p)) {
+    res.setHeader("Cache-Control", "no-cache");
     res.type("text/html").send(fs.readFileSync(p));
   } else {
     res.type("text/html").sendFile(path.join(__dirname, "views", "index.ejs"));
@@ -267,6 +306,7 @@ app.get("/", (req, res) => {
 app.get(/^(?!\/api|\/health|\/text|\/ocr|\/legacy-form|\/uploads).*$/, (req, res) => {
   const p = path.join(__dirname, "public", "ui", "index.html");
   if (fs.existsSync(p)) {
+    res.setHeader("Cache-Control", "no-cache");
     res.type("text/html").send(fs.readFileSync(p));
   } else {
     res.status(404).json({ error: "Not found" });
@@ -282,7 +322,7 @@ app.get("/api", (req, res) => {
   res.json({
     service: "multilingual-ocr-service",
     status: "running",
-    endpoints: ["/health", "/ocr", "/ocr/batch", "/text/arabic/normalize", "/text/arabic/analyze", "/text/french/normalize", "/text/french/analyze"],
+    endpoints: ["/health", "/api/v1/health", "/ocr", "/ocr/batch", "/text/arabic/normalize", "/text/arabic/analyze", "/text/french/normalize", "/text/french/analyze"],
     supportedLanguages: VALID_LANGUAGES,
     maxFileSize: `${MAX_FILE_SIZE / 1024 / 1024}MB`,
   });
@@ -290,6 +330,10 @@ app.get("/api", (req, res) => {
 
 app.get("/health", (req, res) => {
   res.json({ status: "ok", service: "multilingual-ocr-service", timestamp: new Date().toISOString() });
+});
+
+app.get("/api/v1/health", (req, res) => {
+  res.json({ status: "ok", service: "multilingual-ocr-service", mode: "legacy", timestamp: new Date().toISOString() });
 });
 
 app.post("/ocr", uploadLimiter, upload.single("file"), async (req, res) => {
@@ -544,6 +588,7 @@ const automationRouter = automationModule.router;
 const { PipelineEngine } = require("./src/modules/automation/engine");
 const automationEngine = new PipelineEngine({});
 setEngine(automationEngine);
+automationModule.seedDefaultPipelines();
 
 // Require domain singletons (needed by loadAll and the write-through boundary).
 const documentRepoModule = require("./src/modules/document-repository/http-adapter");
@@ -632,6 +677,31 @@ if (persistenceManager && isPostgresPersistence) {
 }
 
 // Mount routes (preserve original precedence order).
+// Dev-only shim (same loopback gate as /js/dev-seed.js): when
+// UI_DEV_API_KEY is set and a loopback browser's request carries no
+// credential, or carries a key that is not configured on this server
+// (stale/wrong key saved in the browser), fill in the dev key so
+// downstream auth passes. This covers already-open tabs that never
+// reloaded to pick up the seed. Configured keys are never overridden
+// (a valid low-privilege key still gets RBAC-denied downstream), and
+// Bearer credentials are left alone; unset env = shim inactive.
+app.use("/api/v1", (req, res, next) => {
+  const devKey = process.env.UI_DEV_API_KEY;
+  if (devKey && !req.headers.authorization && isLoopbackPeer(req)) {
+    const host = req.hostname || "";
+    if (host === "localhost" || host === "127.0.0.1" || host === "::1") {
+      const presented = req.headers["x-api-key"];
+      const configured = (process.env.API_KEYS || "")
+        .split(",")
+        .map((k) => k.trim())
+        .filter(Boolean);
+      const presentedIsConfigured =
+        typeof presented === "string" && presented.length > 0 && configured.includes(presented);
+      if (!presentedIsConfigured) req.headers["x-api-key"] = devKey;
+    }
+  }
+  next();
+});
 app.use("/api/v1", automationRouter);
 
 // Mount Document Repository routes under /api/v1

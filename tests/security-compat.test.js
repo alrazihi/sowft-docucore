@@ -1,6 +1,7 @@
-process.env.API_KEYS = "default-key,deny-key";
-process.env.RBAC_ASSIGNMENTS = "default-key=admin";
+process.env.API_KEYS = "default-key,deny-key,local-dev-key";
+process.env.RBAC_ASSIGNMENTS = "default-key=admin,local-dev-key=admin";
 process.env.ALLOW_DEV_AUTH_FALLBACK = "false";
+process.env.UI_DEV_API_KEY = "local-dev-key";
 
 const { describe, it, before, after } = require("node:test");
 const assert = require("node:assert/strict");
@@ -140,7 +141,8 @@ describe("Security & Compatibility Regression — Phase 4B.2", () => {
     });
 
     it("unauthenticated request gets 401", async () => {
-      const res = await request("GET", "/api/v1/documents");
+      // Non-loopback Host so the dev shim (UI_DEV_API_KEY) stays out of it.
+      const res = await request("GET", "/api/v1/documents", { Host: "example.com" });
       assert.strictEqual(res.status, 401);
     });
   });
@@ -174,13 +176,102 @@ describe("Security & Compatibility Regression — Phase 4B.2", () => {
     });
 
     it("request without x-api-key is rejected", async () => {
-      const res = await request("GET", "/api/v1/documents/stats");
+      // Non-loopback Host so the dev shim (UI_DEV_API_KEY) stays out of it.
+      const res = await request("GET", "/api/v1/documents/stats", { Host: "example.com" });
       assert.strictEqual(res.status, 401);
     });
 
     it("allowed CORS origins are reflected", async () => {
       const res = await request("GET", "/health", { Origin: "http://localhost:3000" });
       assert.strictEqual(res.status, 200);
+    });
+  });
+
+  // ---------- Versioned health (default entry point) ----------
+  describe("GET /api/v1/health on the default entry point", () => {
+    it("returns ok status with legacy mode and timestamp", async () => {
+      const res = await request("GET", "/api/v1/health");
+      assert.strictEqual(res.status, 200);
+      assert.strictEqual(res.body.status, "ok");
+      assert.strictEqual(res.body.service, "multilingual-ocr-service");
+      assert.strictEqual(res.body.mode, "legacy");
+      assert.strictEqual(typeof res.body.timestamp, "string");
+    });
+
+    it("is listed in GET /api endpoints", async () => {
+      const res = await request("GET", "/api");
+      assert.strictEqual(res.status, 200);
+      assert.ok(res.body.endpoints.includes("/api/v1/health"));
+    });
+  });
+
+  // ---------- UI asset caching ----------
+  describe("UI static assets", () => {
+    it("JS assets are served with Cache-Control: no-cache (revalidate after UI fixes)", async () => {
+      const res = await request("GET", "/js/api.js");
+      assert.strictEqual(res.status, 200);
+      assert.match(res.headers["cache-control"] || "", /no-cache/);
+    });
+
+    it("CSP allows blob: image/PDF previews (OCR Studio createObjectURL)", async () => {
+      const res = await request("GET", "/health");
+      assert.strictEqual(res.status, 200);
+      const csp = res.headers["content-security-policy"] || "";
+      assert.match(csp, /img-src 'self' data: blob:/);
+      assert.match(csp, /frame-src 'self' blob:/);
+      // Helmet defaults for other directives are retained.
+      assert.match(csp, /default-src 'self'/);
+      assert.match(csp, /object-src 'none'/);
+      assert.match(csp, /script-src-attr 'none'/);
+    });
+
+    it("dev-seed.js seeds the browser key only for loopback Host (UI_DEV_API_KEY set)", async () => {
+      const local = await request("GET", "/js/dev-seed.js", { Host: "localhost" });
+      assert.strictEqual(local.status, 200);
+      assert.match(local.headers["cache-control"] || "", /no-store/);
+      assert.match(String(local.body), /sowftApiKey/);
+      assert.match(String(local.body), /local-dev-key/);
+
+      const remote = await request("GET", "/js/dev-seed.js", { Host: "example.com" });
+      assert.strictEqual(remote.status, 200);
+      assert.doesNotMatch(String(remote.body), /local-dev-key/);
+
+      const index = await request("GET", "/", { Host: "localhost" });
+      assert.strictEqual(index.status, 200);
+      assert.match(index.headers["cache-control"] || "", /no-cache/);
+    });
+
+    it("dev shim fills the dev key for credential-less loopback /api/v1 calls only", async () => {
+      // No credentials, loopback Host -> shim injects UI_DEV_API_KEY.
+      const shimmed = await request("GET", "/api/v1/documents/stats", { Host: "localhost" });
+      assert.strictEqual(shimmed.status, 200);
+      const shimmed127 = await request("GET", "/api/v1/documents/stats", { Host: "127.0.0.1" });
+      assert.strictEqual(shimmed127.status, 200);
+      // No credentials, non-loopback Host -> no shim, still 401.
+      const remote = await request("GET", "/api/v1/documents/stats", { Host: "example.com" });
+      assert.strictEqual(remote.status, 401);
+      // A stale/unconfigured key saved in the browser is replaced by the dev key.
+      const wrong = await request("GET", "/api/v1/documents/stats", { Host: "localhost", "x-api-key": "wrong-key" });
+      assert.strictEqual(wrong.status, 200);
+      // A configured low-privilege key is never overridden (RBAC still denies).
+      const deny = await request("GET", "/api/v1/documents", { Host: "localhost", ...denyHeaders });
+      assert.strictEqual(deny.status, 403);
+    });
+  });
+
+  // ---------- Default pipelines seeded at startup ----------
+  describe("Default pipelines (seeded at startup)", () => {
+    it("GET /api/v1/pipelines lists the seeded English/Arabic/French pipelines", async () => {
+      const res = await request("GET", "/api/v1/pipelines", adminHeaders);
+      assert.strictEqual(res.status, 200);
+      const ids = res.body.pipelines.map((p) => p.id);
+      assert.ok(ids.includes("default-english-pipeline"), `seeded ids: ${ids}`);
+      assert.ok(ids.includes("default-arabic-pipeline"), `seeded ids: ${ids}`);
+      assert.ok(ids.includes("default-french-pipeline"), `seeded ids: ${ids}`);
+      const arabic = res.body.pipelines.find((p) => p.id === "default-arabic-pipeline");
+      assert.strictEqual(arabic.status, "active");
+      assert.strictEqual(arabic.steps.length, 4);
+      assert.strictEqual(arabic.steps.find((s) => s.type === "ocr").config.language, "ara");
     });
   });
 

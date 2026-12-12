@@ -46,7 +46,17 @@ const corsOptions = {
   allowedHeaders: ["Content-Type", "Authorization", "x-api-key"],
 };
 
-app.use(helmet());
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      // OCR Studio previews the selected file via URL.createObjectURL
+      // (blob:) in an <img> for images and an <iframe> for PDFs.
+      imgSrc: ["'self'", "data:", "blob:"],
+      frameSrc: ["'self'", "blob:"],
+      childSrc: ["'self'", "blob:"],
+    },
+  },
+}));
 app.use(cors(corsOptions));
 app.use(morgan("combined"));
 app.use(express.json({ limit: "10mb" }));
@@ -162,6 +172,7 @@ const automationEngine = new PipelineEngine({
   defaultEngine: "tesseract.js",
 });
 setEngine(automationEngine);
+automationModule.seedDefaultPipelines();
 
 app.get("/api/v1", controller.serviceInfo);
 app.post("/api/v1/ocr", uploadLimiter, upload.single("file"), async (req, res) => {

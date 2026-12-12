@@ -11,7 +11,7 @@ const { registerWebhookEndpoint, listEndpoints, emitWebhookEvent, listDeliveries
 const { buildOpenApiSpec } = require("../openapi");
 const {
   STEP_TYPES, STEP_STATUS, PIPELINE_STATUS, EXECUTION_STATUS,
-  TRIGGER_TYPES, CONDITION_OPERATORS,
+  TRIGGER_TYPES, CONDITION_OPERATORS, PipelineDefinition,
 } = require("../pipeline-def");
 
 const router = express.Router();
@@ -38,9 +38,71 @@ router.post("/pipelines", (req, res) => {
 });
 
 function registerPipeline(data) {
-  const { PipelineDefinition } = require("../../../src/modules/automation/pipeline-def");
-  const def = new PipelineDefinition(data);
-  return def;
+  return new PipelineDefinition(data);
+}
+
+// Default pipelines registered at startup (entry points call
+// seedDefaultPipelines() after setEngine). The registries are in-memory,
+// so without this every restart starts with an empty pipeline list.
+function defaultPipelineSteps(language) {
+  return [
+    { id: "ingest", type: "ingest", name: "Ingest document", entry: true, next: "ocr", config: {} },
+    { id: "ocr", type: "ocr", name: "OCR", next: "extract", config: { language } },
+    { id: "extract", type: "extract", name: "Extract text", next: "review", config: {} },
+    { id: "review", type: "human_review", name: "Human review", next: null, config: {} },
+  ];
+}
+
+const DEFAULT_PIPELINES = [
+  {
+    id: "default-english-pipeline",
+    name: "English OCR Processing",
+    description: "Ingest, OCR (English), extract text, then human review.",
+    tenantId: "default",
+    version: 1,
+    status: "active",
+    steps: defaultPipelineSteps("eng"),
+    triggers: [{ id: "trigger-english-manual", type: "manual", enabled: true, config: {} }],
+    tags: ["ocr", "english"],
+  },
+  {
+    id: "default-arabic-pipeline",
+    name: "Arabic OCR Processing",
+    description: "Ingest, OCR (Arabic), extract text, then human review.",
+    tenantId: "default",
+    version: 1,
+    status: "active",
+    steps: defaultPipelineSteps("ara"),
+    triggers: [{ id: "trigger-arabic-manual", type: "manual", enabled: true, config: {} }],
+    tags: ["ocr", "arabic"],
+  },
+  {
+    id: "default-french-pipeline",
+    name: "French OCR Processing",
+    description: "Ingest, OCR (French), extract text, then human review.",
+    tenantId: "default",
+    version: 1,
+    status: "active",
+    steps: defaultPipelineSteps("fra"),
+    triggers: [{ id: "trigger-french-manual", type: "manual", enabled: true, config: {} }],
+    tags: ["ocr", "french"],
+  },
+];
+
+function seedDefaultPipelines() {
+  if (process.env.SEED_DEFAULT_PIPELINES === "false") return;
+  for (const data of DEFAULT_PIPELINES) {
+    if (pipelinesRegistry.has(data.id)) continue;
+    try {
+      const def = registerPipeline(data);
+      if (engineInstance && !engineInstance.getPipeline(def.id)) {
+        engineInstance.registerPipeline(def);
+      }
+      pipelinesRegistry.set(def.id, def);
+    } catch (err) {
+      console.warn(`Failed to seed pipeline ${data.id}: ${err.message}`);
+    }
+  }
 }
 
 /**
@@ -158,4 +220,4 @@ router.get("/openapi.json", (req, res) => {
   res.json(buildOpenApiSpec(allRoutes));
 });
 
-module.exports = { router, setEngine };
+module.exports = { router, setEngine, seedDefaultPipelines, DEFAULT_PIPELINES };
