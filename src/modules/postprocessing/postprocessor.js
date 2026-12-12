@@ -4,6 +4,7 @@
  */
 const { processArabicPipeline } = require("../../arabicPipeline");
 const { processFrenchPipeline } = require("../../frenchPipeline");
+const { applyPostProcessing } = require("../ocr-processing/postprocess");
 
 class OcrPostProcessor {
   constructor(opts = {}) {
@@ -31,8 +32,14 @@ class OcrPostProcessor {
     const arResult = processArabicPipeline(text, arabicOpts);
     const frResult = processFrenchPipeline(text, frenchOpts);
 
+    const generic = applyPostProcessing(
+      { text: arResult.text, words: ocrResult.words },
+      profile.postprocess || {}
+    );
+
     return {
-      text: arResult.text,
+      text: generic.text,
+      entities: generic.entities || null,
       normalizedText: arResult.normalizedText || frResult.normalizedText || text,
       correctedText: arResult.correctedText || frResult.normalizedText || text,
       direction: arResult.direction || frResult.direction || "ltr",

@@ -12,6 +12,10 @@ require("dotenv").config();
 
 const { processArabicPipeline, tokenizeArabicText, containsArabic, detectTextDirection } = require("./src/arabicPipeline");
 const { processFrenchPipeline } = require("./src/frenchPipeline");
+const { preprocessImageBuffer } = require("./src/modules/ocr-processing/preprocess");
+const { applyPostProcessing, extractEntities } = require("./src/modules/ocr-processing/postprocess");
+const { detectTextZones } = require("./src/modules/ocr-processing/zone-detect");
+const zonesModule = require("./src/modules/ocr-processing/zones");
 
 const app = express();
 
@@ -37,7 +41,7 @@ const corsOptions = {
     }
     return callback(new Error("Not allowed by CORS"));
   },
-  methods: ["GET", "POST"],
+  methods: ["GET", "POST", "PUT", "DELETE"],
   allowedHeaders: ["Content-Type", "Authorization", "x-api-key"],
 };
 
@@ -296,17 +300,16 @@ async function runOcr(buffer, lang = "eng") {
   return data;
 }
 
-async function preprocessImage(imagePath) {
-  const buffer = await sharp(imagePath)
-    .resize({ width: 2000, withoutEnlargement: true })
-    .grayscale()
-    .normalize()
-    .sharpen()
-    .toBuffer();
+async function preprocessImageWithInfo(imagePath, options = {}) {
+  return preprocessImageBuffer(fs.readFileSync(imagePath), options);
+}
+
+async function preprocessImage(imagePath, options = {}) {
+  const { buffer } = await preprocessImageWithInfo(imagePath, options);
   return buffer;
 }
 
-function buildOcrResponse(result, lang, arabicOptions = {}) {
+function buildOcrResponse(result, lang, arabicOptions = {}, postOptions = {}, processingInfo = null) {
   const {
     convertNumerals = false,
     normalizeHamza = false,
@@ -317,7 +320,8 @@ function buildOcrResponse(result, lang, arabicOptions = {}) {
     applyOcrCorrections = false,
   } = arabicOptions;
 
-  const cleanedText = result.text || "";
+  const processed = applyPostProcessing({ text: result.text || "", words: result.words }, postOptions);
+  const cleanedText = processed.text;
   const confidenceWarning = checkConfidenceThreshold(result.confidence || 0);
   const arabicDetected = containsArabic(cleanedText);
   const direction = detectTextDirection(cleanedText);
@@ -331,20 +335,23 @@ function buildOcrResponse(result, lang, arabicOptions = {}) {
     applyOcrCorrections,
   });
 
-  return {
+  const response = {
     text: cleanedText,
     language: lang,
     confidence: result.confidence || 0,
-    words: result.words?.length || 0,
+    words: processed.words ? processed.words.length : (result.words?.length || 0),
     warning: confidenceWarning.warning,
     warningMessage: confidenceWarning.message,
     containsArabic: arabicDetected,
     direction,
     ...pipeline,
   };
+  if (processed.entities) response.entities = processed.entities;
+  if (processingInfo) response.preprocessing = processingInfo;
+  return response;
 }
 
-const api = { runOcr, extractPdfText, repairPdfXref, getScheduler, buildOcrResponse, preprocessImage };
+const api = { runOcr, extractPdfText, repairPdfXref, getScheduler, buildOcrResponse, preprocessImage, preprocessImageWithInfo, preprocessImageBuffer, applyPostProcessing, extractEntities, detectTextZones, zonesModule };
 
 // Optional local-dev convenience: when UI_DEV_API_KEY is set, seed this
 // browser's API key (localStorage "sowftApiKey", read by js/api.js) so a
@@ -399,7 +406,7 @@ app.get("/api", (req, res) => {
   res.json({
     service: "multilingual-ocr-service",
     status: "running",
-    endpoints: ["/health", "/api/v1/health", "/ocr", "/ocr/batch", "/text/arabic/normalize", "/text/arabic/analyze", "/text/french/normalize", "/text/french/analyze"],
+    endpoints: ["/health", "/api/v1/health", "/ocr", "/ocr/batch", "/ocr/zones/detect", "/api/v1/ocr/zone-sets", "/text/arabic/normalize", "/text/arabic/analyze", "/text/french/normalize", "/text/french/analyze"],
     supportedLanguages: VALID_LANGUAGES,
     maxFileSize: `${MAX_FILE_SIZE / 1024 / 1024}MB`,
   });
@@ -412,6 +419,22 @@ app.get("/health", (req, res) => {
 app.get("/api/v1/health", (req, res) => {
   res.json({ status: "ok", service: "multilingual-ocr-service", mode: "legacy", timestamp: new Date().toISOString() });
 });
+
+function httpError(status, message) {
+  const err = new Error(message);
+  err.status = status;
+  return err;
+}
+
+function parseJsonBodyField(value, field) {
+  if (value == null || value === "") return null;
+  if (typeof value !== "string") return value;
+  try {
+    return JSON.parse(value);
+  } catch (err) {
+    throw httpError(400, `Invalid JSON in '${field}' field`);
+  }
+}
 
 app.post("/ocr", uploadLimiter, upload.single("file"), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: "No file uploaded" });
@@ -449,38 +472,92 @@ app.post("/ocr", uploadLimiter, upload.single("file"), async (req, res) => {
   const removeDiacritics = req.body.removeDiacritics === "true";
   const applyOcrCorrections = req.body.applyOcrCorrections === "true";
 
+  const arabicOptions = {
+    convertNumerals,
+    normalizeHamza,
+    normalizeTaMarbuta,
+    normalizeAlifMaqsura,
+    normalizeTatweel,
+    removeDiacritics,
+    applyOcrCorrections,
+  };
+
+  let preprocessOptions;
+  let postOptions;
+  let zoneRequest = null;
+  try {
+    preprocessOptions = parseJsonBodyField(req.body.preprocess, "preprocess") || {};
+    postOptions = parseJsonBodyField(req.body.postprocess, "postprocess") || {};
+    if (req.body.zones === "auto") zoneRequest = { auto: true };
+    else if (req.body.zones) zoneRequest = { zones: parseJsonBodyField(req.body.zones, "zones") };
+    if (req.body.zoneSet) zoneRequest = { ...(zoneRequest || {}), zoneSet: String(req.body.zoneSet) };
+  } catch (parseErr) {
+    if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+    return res.status(parseErr.status || 400).json({ error: parseErr.message });
+  }
+
   try {
     const ext = path.extname(req.file.originalname).toLowerCase();
     if (ext === ".pdf") {
+      if (zoneRequest) {
+        throw httpError(400, "Zones require a raster image upload; PDF uploads use embedded-text extraction");
+      }
       const pdfText = await api.extractPdfText(req.file.path);
       const fakeResult = { text: pdfText, confidence: 0, words: [] };
-      const response = api.buildOcrResponse(fakeResult, lang, {
-        convertNumerals,
-        normalizeHamza,
-        normalizeTaMarbuta,
-        normalizeAlifMaqsura,
-        normalizeTatweel,
-        removeDiacritics,
-        applyOcrCorrections,
-      });
+      const response = api.buildOcrResponse(fakeResult, lang, arabicOptions, postOptions);
       response.pages = 1;
       res.json(response);
+    } else if (zoneRequest) {
+      const fileBuffer = fs.readFileSync(req.file.path);
+      let zones;
+      try {
+        zones = await zonesModule.resolveZones(fileBuffer, zoneRequest);
+      } catch (zoneErr) {
+        throw httpError(zoneErr.status || 400, zoneErr.message);
+      }
+      const zoneResults = [];
+      for (const zone of zones) {
+        const crop = await zonesModule.cropZone(fileBuffer, zone);
+        const pre = await preprocessImageBuffer(crop, preprocessOptions);
+        const zoneLang = zone.lang || lang;
+        const zoneLangError = validateLanguage(zoneLang);
+        if (zoneLangError) throw httpError(400, `Zone '${zone.name}': ${zoneLangError}`);
+        const zoneResult = await api.runOcr(pre.buffer, zoneLang);
+        const zoneResponse = api.buildOcrResponse(zoneResult, zoneLang, arabicOptions, postOptions, {
+          steps: pre.steps,
+          skewAngle: pre.skewAngle,
+        });
+        zoneResults.push({
+          name: zone.name,
+          page: zone.page,
+          bounds: { x: zone.x, y: zone.y, width: zone.width, height: zone.height },
+          ...zoneResponse,
+        });
+      }
+      const assembled = zoneResults.map((z) => z.text).filter((t) => t && t.trim()).join("\n\n");
+      const meanConfidence = zoneResults.length
+        ? zoneResults.reduce((sum, z) => sum + (z.confidence || 0), 0) / zoneResults.length
+        : 0;
+      const full = api.buildOcrResponse(
+        { text: assembled, confidence: meanConfidence, words: [] },
+        lang,
+        arabicOptions,
+        { collapseWhitespace: postOptions.collapseWhitespace, extractEntities: postOptions.extractEntities }
+      );
+      full.words = zoneResults.reduce((sum, z) => sum + (z.words || 0), 0);
+      full.text = assembled;
+      full.zones = zoneResults;
+      res.json(full);
     } else {
-      const buffer = await api.preprocessImage(req.file.path);
-      const result = await api.runOcr(buffer, lang);
-      res.json(api.buildOcrResponse(result, lang, {
-        convertNumerals,
-        normalizeHamza,
-        normalizeTaMarbuta,
-        normalizeAlifMaqsura,
-        normalizeTatweel,
-        removeDiacritics,
-        applyOcrCorrections,
-      }));
+      const pre = await api.preprocessImageWithInfo(req.file.path, preprocessOptions);
+      const result = await api.runOcr(pre.buffer, lang);
+      res.json(api.buildOcrResponse(result, lang, arabicOptions, postOptions, { steps: pre.steps, skewAngle: pre.skewAngle }));
     }
   } catch (err) {
     console.error("OCR error:", err.message);
-    if (err.message && err.message.includes("timeout")) {
+    if (err.status) {
+      res.status(err.status).json({ error: err.message });
+    } else if (err.message && err.message.includes("timeout")) {
       res.status(408).json({ error: "OCR processing timed out" });
     } else {
       res.status(500).json({ error: "OCR processing failed" });
@@ -510,6 +587,28 @@ app.post("/ocr/batch", uploadLimiter, upload.array("files", 10), async (req, res
   const removeDiacritics = req.body.removeDiacritics === "true";
   const applyOcrCorrections = req.body.applyOcrCorrections === "true";
 
+  const arabicOptions = {
+    convertNumerals,
+    normalizeHamza,
+    normalizeTaMarbuta,
+    normalizeAlifMaqsura,
+    normalizeTatweel,
+    removeDiacritics,
+    applyOcrCorrections,
+  };
+
+  let preprocessOptions = {};
+  let postOptions = {};
+  try {
+    preprocessOptions = parseJsonBodyField(req.body.preprocess, "preprocess") || {};
+    postOptions = parseJsonBodyField(req.body.postprocess, "postprocess") || {};
+  } catch (parseErr) {
+    for (const f of req.files) {
+      if (fs.existsSync(f.path)) fs.unlinkSync(f.path);
+    }
+    return res.status(parseErr.status || 400).json({ error: parseErr.message });
+  }
+
   const results = [];
 
   for (const file of req.files) {
@@ -537,22 +636,16 @@ app.post("/ocr/batch", uploadLimiter, upload.array("files", 10), async (req, res
     try {
       const ext = path.extname(file.originalname).toLowerCase();
       let result;
+      let processingInfo = null;
       if (ext === ".pdf") {
         const pdfText = await api.extractPdfText(file.path);
         result = { text: pdfText, confidence: 0, words: [] };
       } else {
-        const buffer = await api.preprocessImage(file.path);
-        result = await api.runOcr(buffer, lang);
+        const pre = await api.preprocessImageWithInfo(file.path, preprocessOptions);
+        result = await api.runOcr(pre.buffer, lang);
+        processingInfo = { steps: pre.steps, skewAngle: pre.skewAngle };
       }
-      const response = api.buildOcrResponse(result, lang, {
-        convertNumerals,
-        normalizeHamza,
-        normalizeTaMarbuta,
-        normalizeAlifMaqsura,
-        normalizeTatweel,
-        removeDiacritics,
-        applyOcrCorrections,
-      });
+      const response = api.buildOcrResponse(result, lang, arabicOptions, postOptions, processingInfo);
       if (ext === ".pdf") response.pages = 1;
       results.push({ file: file.originalname, ...response });
     } catch (err) {
@@ -564,6 +657,64 @@ app.post("/ocr/batch", uploadLimiter, upload.array("files", 10), async (req, res
   }
 
   res.json({ results, processed: results.length });
+});
+
+app.post("/ocr/zones/detect", uploadLimiter, upload.single("file"), async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: "No file uploaded" });
+  try {
+    const formatError = validateImageFormat(req.file);
+    if (formatError) return res.status(400).json({ error: formatError });
+    const sizeError = validateFileSize(req.file);
+    if (sizeError) return res.status(400).json({ error: sizeError });
+    const contentError = await validateImageContent(req.file.path);
+    if (contentError) return res.status(400).json({ error: contentError });
+    if (path.extname(req.file.originalname).toLowerCase() === ".pdf") {
+      return res.status(400).json({ error: "Zone detection requires a raster image upload" });
+    }
+    const detected = await detectTextZones(fs.readFileSync(req.file.path));
+    res.json(detected);
+  } catch (err) {
+    console.error("Zone detection error:", err.message);
+    res.status(500).json({ error: "Zone detection failed" });
+  } finally {
+    if (req.file && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+  }
+});
+
+app.post("/api/v1/ocr/zone-sets", (req, res) => {
+  try {
+    const zoneSet = zonesModule.createZoneSet(req.body || {});
+    res.status(201).json({ zoneSet });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.get("/api/v1/ocr/zone-sets", (req, res) => {
+  res.json({ zoneSets: zonesModule.listZoneSets() });
+});
+
+app.get("/api/v1/ocr/zone-sets/:id", (req, res) => {
+  const zoneSet = zonesModule.getZoneSet(req.params.id);
+  if (!zoneSet) return res.status(404).json({ error: "Zone set not found" });
+  res.json({ zoneSet });
+});
+
+app.put("/api/v1/ocr/zone-sets/:id", (req, res) => {
+  try {
+    const zoneSet = zonesModule.updateZoneSet(req.params.id, req.body || {});
+    if (!zoneSet) return res.status(404).json({ error: "Zone set not found" });
+    res.json({ zoneSet });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.delete("/api/v1/ocr/zone-sets/:id", (req, res) => {
+  if (!zonesModule.deleteZoneSet(req.params.id)) {
+    return res.status(404).json({ error: "Zone set not found" });
+  }
+  res.status(204).send();
 });
 
 app.post("/text/arabic/normalize", textLimiter, express.text({ type: "text/plain", limit: "1mb" }), (req, res) => {
