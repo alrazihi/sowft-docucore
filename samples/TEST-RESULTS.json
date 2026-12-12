@@ -1,0 +1,458 @@
+[
+  {
+    "file": "english.png",
+    "lang": "eng",
+    "status": 200,
+    "ms": 996,
+    "body": {
+      "text": "Hello DocuCore Multilingual OCR Service English Arabic French",
+      "language": "eng",
+      "confidence": 94,
+      "words": 8,
+      "warning": false,
+      "containsArabic": false,
+      "direction": "ltr",
+      "normalizedText": "Hello DocuCore Multilingual OCR Service English Arabic French",
+      "correctedText": "Hello DocuCore Multilingual OCR Service English Arabic French",
+      "dotsValidatedText": "Hello DocuCore Multilingual OCR Service English Arabic French",
+      "nonsenseFilteredText": "",
+      "easternNumeralsText": "",
+      "spacingFixedText": "",
+      "lamAlefReconstructed": "",
+      "punctuationFixedText": "",
+      "rtlEnforcedText": "",
+      "withoutStopwords": "",
+      "statistics": {
+        "words": 0,
+        "characters": 54,
+        "arabicCharacters": 0,
+        "uniqueWords": 0,
+        "stopwordsRemoved": 0
+      },
+      "morphologicalHints": null,
+      "summary": null,
+      "complexity": null
+    }
+  },
+  {
+    "file": "french.png",
+    "lang": "fra",
+    "status": 200,
+    "ms": 572,
+    "body": {
+      "text": "Bonjour tout le monde Le café français coûte très cher à Noël",
+      "language": "fra",
+      "confidence": 95,
+      "words": 12,
+      "warning": false,
+      "containsArabic": false,
+      "direction": "ltr",
+      "normalizedText": "Bonjour tout le monde Le café français coûte très cher à Noël",
+      "correctedText": "Bonjour tout le monde Le café français coûte très cher à Noël",
+      "dotsValidatedText": "Bonjour tout le monde Le café français coûte très cher à Noël",
+      "nonsenseFilteredText": "",
+      "easternNumeralsText": "",
+      "spacingFixedText": "",
+      "lamAlefReconstructed": "",
+      "punctuationFixedText": "",
+      "rtlEnforcedText": "",
+      "withoutStopwords": "",
+      "statistics": {
+        "words": 0,
+        "characters": 50,
+        "arabicCharacters": 0,
+        "uniqueWords": 0,
+        "stopwordsRemoved": 0
+      },
+      "morphologicalHints": null,
+      "summary": null,
+      "complexity": null
+    }
+  },
+  {
+    "file": "arabic.png",
+    "lang": "ara",
+    "status": 200,
+    "ms": 482,
+    "body": {
+      "text": "المستند العربي نص مهم للاختبار والتحقق",
+      "language": "ara",
+      "confidence": 92,
+      "words": 6,
+      "warning": false,
+      "containsArabic": true,
+      "direction": "rtl",
+      "normalizedText": "المستند العربي نص مهم للاختبار والتحقق",
+      "correctedText": "المستند العربي نص مهم للاختبار والتحقق",
+      "dotsValidatedText": "المستند العربي نص مهم للاختبار والتحقق",
+      "nonsenseFilteredText": "المستند العربي نص مهم للاختبار والتحقق",
+      "easternNumeralsText": "المستند العربي نص مهم للاختبار والتحقق",
+      "spacingFixedText": "المستند العربي نص مهم للاختبار والتحقق",
+      "lamAlefReconstructed": "المستند العربي نص مهم للاختبار والتحقق",
+      "punctuationFixedText": "المستند العربي نص مهم للاختبار والتحقق",
+      "rtlEnforcedText": "‏المستند العربي نص مهم للاختبار والتحقق",
+      "withoutStopwords": "المستند العربي نص مهم للاختبار والتحقق",
+      "statistics": {
+        "words": 6,
+        "characters": 33,
+        "arabicCharacters": 33,
+        "uniqueWords": 6,
+        "stopwordsRemoved": 0
+      },
+      "morphologicalHints": {
+        "prefixes": [
+          {
+            "token": "المستند",
+            "prefix": "ال",
+            "remaining": "مستند"
+          },
+          {
+            "token": "العربي",
+            "prefix": "ال",
+            "remaining": "عربي"
+          },
+          {
+            "token": "مهم",
+            "prefix": "م",
+            "remaining": "هم"
+          },
+          {
+            "token": "للاختبار",
+            "prefix": "لل",
+            "remaining": "اختبار"
+          },
+          {
+            "token": "والتحقق",
+            "prefix": "و",
+            "remaining": "التحقق"
+          }
+        ],
+        "suffixes": [
+          {
+            "token": "العربي",
+            "suffix": "ي",
+            "remaining": "العرب"
+          }
+        ],
+        "likelyRoots": [],
+        "verbPatterns": [
+          {
+            "token": "المستند",
+            "form": "V"
+          },
+          {
+            "token": "للاختبار",
+            "form": "V"
+          },
+          {
+            "token": "والتحقق",
+            "form": "V"
+          }
+        ],
+        "nounPatterns": [],
+        "namedEntities": [
+          {
+            "token": "المستند",
+            "type": "definite noun"
+          },
+          {
+            "token": "العربي",
+            "type": "definite noun"
+          }
+        ]
+      },
+      "summary": "‏المستند العربي نص مهم للاختبار والتحقق",
+      "complexity": {
+        "score": 31,
+        "level": "simple",
+        "avgWordLength": 5.5,
+        "longWords": 1,
+        "diacriticCount": 0,
+        "lamPrefixCount": 0
+      }
+    }
+  },
+  {
+    "file": "mixed-en-ar.png",
+    "lang": "eng+ara",
+    "status": 200,
+    "ms": 810,
+    "body": {
+      "text": "Hello DocuCore المستند العربي English and Arabic together",
+      "language": "eng+ara",
+      "confidence": 93,
+      "words": 8,
+      "warning": false,
+      "containsArabic": false,
+      "direction": "mixed",
+      "normalizedText": "Hello DocuCore المستند العربي English and Arabic together",
+      "correctedText": "Hello DocuCore المستند العربي English and Arabic together",
+      "dotsValidatedText": "Hello DocuCore المستند العربي English and Arabic together",
+      "nonsenseFilteredText": "المستند العربي",
+      "easternNumeralsText": "المستند العربي",
+      "spacingFixedText": "المستند العربي",
+      "lamAlefReconstructed": "المستند العربي",
+      "punctuationFixedText": "المستند العربي",
+      "rtlEnforcedText": "‏المستند العربي",
+      "withoutStopwords": "المستند العربي",
+      "statistics": {
+        "words": 2,
+        "characters": 50,
+        "arabicCharacters": 13,
+        "uniqueWords": 2,
+        "stopwordsRemoved": 0
+      },
+      "morphologicalHints": null,
+      "summary": null,
+      "complexity": null
+    }
+  },
+  {
+    "file": "text-en-fr.pdf",
+    "lang": "eng",
+    "status": 200,
+    "ms": 118,
+    "body": {
+      "text": "Hello DocuCore This is a text-based sample PDF. Le café français coûte très cher à Noël. Bonjour tout le monde.",
+      "language": "eng",
+      "confidence": 0,
+      "words": 0,
+      "warning": true,
+      "warningMessage": "Low OCR confidence: 0% (threshold: 60%)",
+      "containsArabic": false,
+      "direction": "ltr",
+      "normalizedText": "Hello DocuCore This is a text-based sample PDF. Le café français coûte très cher à Noël. Bonjour tout le monde.",
+      "correctedText": "Hello DocuCore This is a text-based sample PDF. Le café français coûte très cher à Noël. Bonjour tout le monde.",
+      "dotsValidatedText": "Hello DocuCore This is a text-based sample PDF. Le café français coûte très cher à Noël. Bonjour tout le monde.",
+      "nonsenseFilteredText": "",
+      "easternNumeralsText": "",
+      "spacingFixedText": "",
+      "lamAlefReconstructed": "",
+      "punctuationFixedText": "",
+      "rtlEnforcedText": "",
+      "withoutStopwords": "",
+      "statistics": {
+        "words": 0,
+        "characters": 92,
+        "arabicCharacters": 0,
+        "uniqueWords": 0,
+        "stopwordsRemoved": 0
+      },
+      "morphologicalHints": null,
+      "summary": null,
+      "complexity": null,
+      "pages": 1
+    }
+  },
+  {
+    "file": "scan-arabic.pdf",
+    "lang": "ara",
+    "status": 200,
+    "ms": 16,
+    "body": {
+      "text": "",
+      "language": "ara",
+      "confidence": 0,
+      "words": 0,
+      "warning": true,
+      "warningMessage": "Low OCR confidence: 0% (threshold: 60%)",
+      "containsArabic": false,
+      "direction": "ltr",
+      "normalizedText": "",
+      "correctedText": "",
+      "dotsValidatedText": "",
+      "nonsenseFilteredText": "",
+      "easternNumeralsText": "",
+      "spacingFixedText": "",
+      "lamAlefReconstructed": "",
+      "punctuationFixedText": "",
+      "rtlEnforcedText": "",
+      "withoutStopwords": "",
+      "statistics": {
+        "words": 0,
+        "characters": 0,
+        "arabicCharacters": 0,
+        "uniqueWords": 0,
+        "stopwordsRemoved": 0
+      },
+      "morphologicalHints": null,
+      "summary": null,
+      "complexity": null,
+      "pages": 1
+    }
+  },
+  {
+    "batch": true,
+    "files": [
+      "english.png",
+      "french.png",
+      "arabic.png"
+    ],
+    "lang": "eng+ara+fra",
+    "status": 200,
+    "ms": 1514,
+    "body": {
+      "results": [
+        {
+          "file": "english.png",
+          "text": "Hello DocuCore Multilingual OCR Service English Arabic French",
+          "language": "eng+ara+fra",
+          "confidence": 94,
+          "words": 8,
+          "warning": false,
+          "containsArabic": false,
+          "direction": "ltr",
+          "normalizedText": "Hello DocuCore Multilingual OCR Service English Arabic French",
+          "correctedText": "Hello DocuCore Multilingual OCR Service English Arabic French",
+          "dotsValidatedText": "Hello DocuCore Multilingual OCR Service English Arabic French",
+          "nonsenseFilteredText": "",
+          "easternNumeralsText": "",
+          "spacingFixedText": "",
+          "lamAlefReconstructed": "",
+          "punctuationFixedText": "",
+          "rtlEnforcedText": "",
+          "withoutStopwords": "",
+          "statistics": {
+            "words": 0,
+            "characters": 54,
+            "arabicCharacters": 0,
+            "uniqueWords": 0,
+            "stopwordsRemoved": 0
+          },
+          "morphologicalHints": null,
+          "summary": null,
+          "complexity": null
+        },
+        {
+          "file": "french.png",
+          "text": "Bonjour tout le monde Le café francais coûte tres cher a Noél",
+          "language": "eng+ara+fra",
+          "confidence": 94,
+          "words": 12,
+          "warning": false,
+          "containsArabic": false,
+          "direction": "ltr",
+          "normalizedText": "Bonjour tout le monde Le café francais coûte tres cher a Noél",
+          "correctedText": "Bonjour tout le monde Le café francais coûte tres cher a Noél",
+          "dotsValidatedText": "Bonjour tout le monde Le café francais coûte tres cher a Noél",
+          "nonsenseFilteredText": "",
+          "easternNumeralsText": "",
+          "spacingFixedText": "",
+          "lamAlefReconstructed": "",
+          "punctuationFixedText": "",
+          "rtlEnforcedText": "",
+          "withoutStopwords": "",
+          "statistics": {
+            "words": 0,
+            "characters": 50,
+            "arabicCharacters": 0,
+            "uniqueWords": 0,
+            "stopwordsRemoved": 0
+          },
+          "morphologicalHints": null,
+          "summary": null,
+          "complexity": null
+        },
+        {
+          "file": "arabic.png",
+          "text": "المستند العربي نص مهم للاختبار والتحقق",
+          "language": "eng+ara+fra",
+          "confidence": 92,
+          "words": 6,
+          "warning": false,
+          "containsArabic": true,
+          "direction": "rtl",
+          "normalizedText": "المستند العربي نص مهم للاختبار والتحقق",
+          "correctedText": "المستند العربي نص مهم للاختبار والتحقق",
+          "dotsValidatedText": "المستند العربي نص مهم للاختبار والتحقق",
+          "nonsenseFilteredText": "المستند العربي نص مهم للاختبار والتحقق",
+          "easternNumeralsText": "المستند العربي نص مهم للاختبار والتحقق",
+          "spacingFixedText": "المستند العربي نص مهم للاختبار والتحقق",
+          "lamAlefReconstructed": "المستند العربي نص مهم للاختبار والتحقق",
+          "punctuationFixedText": "المستند العربي نص مهم للاختبار والتحقق",
+          "rtlEnforcedText": "‏المستند العربي نص مهم للاختبار والتحقق",
+          "withoutStopwords": "المستند العربي نص مهم للاختبار والتحقق",
+          "statistics": {
+            "words": 6,
+            "characters": 33,
+            "arabicCharacters": 33,
+            "uniqueWords": 6,
+            "stopwordsRemoved": 0
+          },
+          "morphologicalHints": {
+            "prefixes": [
+              {
+                "token": "المستند",
+                "prefix": "ال",
+                "remaining": "مستند"
+              },
+              {
+                "token": "العربي",
+                "prefix": "ال",
+                "remaining": "عربي"
+              },
+              {
+                "token": "مهم",
+                "prefix": "م",
+                "remaining": "هم"
+              },
+              {
+                "token": "للاختبار",
+                "prefix": "لل",
+                "remaining": "اختبار"
+              },
+              {
+                "token": "والتحقق",
+                "prefix": "و",
+                "remaining": "التحقق"
+              }
+            ],
+            "suffixes": [
+              {
+                "token": "العربي",
+                "suffix": "ي",
+                "remaining": "العرب"
+              }
+            ],
+            "likelyRoots": [],
+            "verbPatterns": [
+              {
+                "token": "المستند",
+                "form": "V"
+              },
+              {
+                "token": "للاختبار",
+                "form": "V"
+              },
+              {
+                "token": "والتحقق",
+                "form": "V"
+              }
+            ],
+            "nounPatterns": [],
+            "namedEntities": [
+              {
+                "token": "المستند",
+                "type": "definite noun"
+              },
+              {
+                "token": "العربي",
+                "type": "definite noun"
+              }
+            ]
+          },
+          "summary": "‏المستند العربي نص مهم للاختبار والتحقق",
+          "complexity": {
+            "score": 31,
+            "level": "simple",
+            "avgWordLength": 5.5,
+            "longWords": 1,
+            "diacriticCount": 0,
+            "lamPrefixCount": 0
+          }
+        }
+      ],
+      "processed": 3
+    }
+  }
+]
