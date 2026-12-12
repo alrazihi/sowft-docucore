@@ -28,7 +28,7 @@ class PdfHandler {
    async ingest(buffer, opts = {}) {
      let data;
      try {
-       data = await pdfParse(buffer, { pdfjs: null });
+       data = await pdfParse(new Uint8Array(buffer), { pdfjs: null });
      } catch (err) {
        throw new Error(`Failed to parse PDF: ${err.message}`);
      }

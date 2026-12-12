@@ -23,7 +23,7 @@ class MemoryAwarePdfProcessor {
     const pdfParse = require("pdf-parse");
 
     try {
-      const data = await pdfParse(fs.readFileSync(filePath));
+      const data = await pdfParse(new Uint8Array(fs.readFileSync(filePath)));
       const text = data.text || "";
       const totalPages = data.numpages || text.split(/\f/).length;
       const pages = text.split(/\f/);

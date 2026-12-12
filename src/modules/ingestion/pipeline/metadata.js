@@ -34,7 +34,7 @@ class MetadataExtractor {
       case "pdf": {
         if (this.extractPdfInfo) {
           try {
-            const parsed = await pdfParse(buffer);
+            const parsed = await pdfParse(new Uint8Array(buffer));
             meta.pdf = {
               info: parsed.info || {},
               metadata: parsed.metadata || {},

@@ -26,10 +26,12 @@ let base;
 
 // Hand-built minimal PDF with a classic xref table, byte-identical on
 // every platform. The previous pdf-lib-generated fixture passed locally
-// but Linux CI failed with pdf.js "bad XRef entry" (HTTP 500); generating
-// the bytes here removes that platform variance. The "%xxx..." header
-// comment pads the file above MIN_FILE_SIZE (1024 bytes); padding inside
-// the content stream instead trips a pdf.js lexer token limit.
+// but Linux CI failed with pdf.js "bad XRef entry" (HTTP 500): fs-read
+// pooled Buffers with byteOffset !== 0 are misread by the bundled
+// pdf.js, so the server now copies to a fresh Uint8Array before
+// parsing. Padding is blank lines after the header (above
+// MIN_FILE_SIZE): long comment lines inside the file trip pdf.js lexer
+// token limits on some parse paths.
 function makeTextPdf(text, { corruptXref = false } = {}) {
   const esc = text.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
   const content = `BT /F1 24 Tf 72 720 Td (${esc}) Tj ET\n`;
@@ -40,7 +42,7 @@ function makeTextPdf(text, { corruptXref = false } = {}) {
     `<< /Length ${Buffer.byteLength(content, "latin1")} >>\nstream\n${content}endstream`,
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
   ];
-  let out = `%PDF-1.4\n%${"x".repeat(1200)}\n`;
+  let out = "%PDF-1.4\n" + "\n".repeat(1200);
   const offsets = [];
   objs.forEach((body, i) => {
     offsets[i + 1] = Buffer.byteLength(out, "latin1");

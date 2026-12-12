@@ -192,13 +192,16 @@ async function extractPdfText(filePath) {
   }
   try {
     // pdf-parse v1 returns a Promise; reading .text synchronously yielded "".
-    const pdfData = await pdfParse(dataBuffer);
+    // Hand pdf.js a fresh Uint8Array copy: the bundled pdf.js misreads
+    // pooled Buffers with byteOffset !== 0 (as returned by
+    // fs.readFileSync for small files), throwing "bad XRef entry".
+    const pdfData = await pdfParse(new Uint8Array(dataBuffer));
     return pdfData.text || "";
   } catch (err) {
     const repaired = repairPdfXref(dataBuffer);
     if (repaired) {
       try {
-        const pdfData = await pdfParse(repaired);
+        const pdfData = await pdfParse(new Uint8Array(repaired));
         return pdfData.text || "";
       } catch (retryErr) {
         // Fall through to the unavailable error below.

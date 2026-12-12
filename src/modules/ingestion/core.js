@@ -155,7 +155,7 @@ async function verifyIntegrity(buffer, ext, profile = {}) {
   try {
     if (ext === ".pdf") {
       // pdf-parse handles most validity checks; also check for encrypted flag
-      const data = await pdfParse(buffer, { pdfjs: null });
+      const data = await pdfParse(new Uint8Array(buffer), { pdfjs: null });
       if (data.errors && data.errors.length) {
         data.errors.forEach((e) => errors.push(`PDF error: ${e.message || e}`));
       }
@@ -184,7 +184,7 @@ async function verifyIntegrity(buffer, ext, profile = {}) {
  */
 async function countPdfPages(buffer) {
   try {
-    const data = await pdfParse(buffer);
+    const data = await pdfParse(new Uint8Array(buffer));
     return data.numpages || 1;
   } catch {
     return 1; // fallback: treat as single-page
