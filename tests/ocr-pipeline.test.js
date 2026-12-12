@@ -19,22 +19,41 @@ process.env.RBAC_ASSIGNMENTS = process.env.RBAC_ASSIGNMENTS || "ocr-pipeline-tes
 const { describe, it, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const sharp = require("sharp");
-const { PDFDocument, StandardFonts } = require("pdf-lib");
 const { app, getScheduler } = require("../app");
 
 let server;
 let base;
 
-async function makeTextPdf(text) {
-  const doc = await PDFDocument.create();
-  // Padding keeps the fixture above MIN_FILE_SIZE (1024 bytes).
-  doc.setTitle("x".repeat(1500));
-  const page = doc.addPage([612, 792]);
-  const font = await doc.embedFont(StandardFonts.Helvetica);
-  page.drawText(text, { x: 72, y: 720, font, size: 24 });
-  // Classic (uncompressed) xref table: the pdf-parse/pdf.js version in
-  // use cannot read pdf-lib's default xref streams.
-  return Buffer.from(await doc.save({ useObjectStreams: false }));
+// Hand-built minimal PDF with a classic xref table, byte-identical on
+// every platform. The previous pdf-lib-generated fixture passed locally
+// but Linux CI failed with pdf.js "bad XRef entry" (HTTP 500); generating
+// the bytes here removes that platform variance. The "%xxx..." header
+// comment pads the file above MIN_FILE_SIZE (1024 bytes); padding inside
+// the content stream instead trips a pdf.js lexer token limit.
+function makeTextPdf(text, { corruptXref = false } = {}) {
+  const esc = text.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
+  const content = `BT /F1 24 Tf 72 720 Td (${esc}) Tj ET\n`;
+  const objs = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+    `<< /Length ${Buffer.byteLength(content, "latin1")} >>\nstream\n${content}endstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+  ];
+  let out = `%PDF-1.4\n%${"x".repeat(1200)}\n`;
+  const offsets = [];
+  objs.forEach((body, i) => {
+    offsets[i + 1] = Buffer.byteLength(out, "latin1");
+    out += `${i + 1} 0 obj\n${body}\nendobj\n`;
+  });
+  const xrefPos = Buffer.byteLength(out, "latin1");
+  let xref = "xref\n0 6\n0000000000 65535 f \n";
+  for (let i = 1; i <= 5; i++) {
+    const off = corruptXref ? "0000000000" : String(offsets[i]).padStart(10, "0");
+    xref += `${off} 00000 n \n`;
+  }
+  out += xref + `\ntrailer\n<<\n/Size 6\n/Root 1 0 R\n>>\n\nstartxref\n${xrefPos}\n%%EOF`;
+  return Buffer.from(out, "latin1");
 }
 
 async function makeTextImagePng() {
@@ -77,6 +96,16 @@ describe("OCR pipeline (real requests)", () => {
     assert.ok(
       body.text.includes("Hello DocuCore PDF"),
       `expected extracted PDF text, got ${JSON.stringify(body.text)}`
+    );
+  });
+
+  it("POST /ocr extracts text from a PDF with a corrupted xref table", async () => {
+    const pdf = await makeTextPdf("Hello DocuCore PDF", { corruptXref: true });
+    const { status, body } = await postOcr(pdf, "corrupt-xref.pdf", "application/pdf", "eng");
+    assert.strictEqual(status, 200);
+    assert.ok(
+      body.text.includes("Hello DocuCore PDF"),
+      `expected text after xref repair, got ${JSON.stringify(body.text)}`
     );
   });
 
