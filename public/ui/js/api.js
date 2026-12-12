@@ -55,6 +55,14 @@
       return this._fetch("PATCH", path, body, { ...options, contentType: "application/json" });
     },
 
+    put(path, body, options = {}) {
+      return this._fetch("PUT", path, body, { ...options, contentType: "application/json" });
+    },
+
+    delete(path, options = {}) {
+      return this._fetch("DELETE", path, null, options);
+    },
+
     postText(path, text, query = {}, options = {}) {
       const params = new URLSearchParams(query).toString();
       const url = this.base + path + (params ? "?" + params : "");

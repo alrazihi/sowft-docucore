@@ -77,6 +77,7 @@ describe("Screen Module Exports", () => {
     ["users-permissions", "../public/ui/js/screens/users-permissions.js"],
     ["administration", "../public/ui/js/screens/administration.js"],
     ["overview", "../public/ui/js/screens/overview.js"],
+    ["zone-templates", "../public/ui/js/screens/zone-templates.js"],
     ["pipelines", "../public/ui/js/screens/pipelines.js"],
     ["integrations", "../public/ui/js/screens/integrations.js"],
   ];

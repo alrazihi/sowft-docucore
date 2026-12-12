@@ -34,7 +34,9 @@ flowchart TD
    language allowlist (`eng`, `ara`, `fra`, `eng+ara`, `eng+fra`,
    `ara+fra`, `eng+ara+fra`).
 3. **Preprocessing.** Sharp: resize to width 2000 (no enlargement),
-   grayscale, normalize, sharpen → buffer.
+   grayscale, normalize, sharpen → buffer. Per-request extensions
+   (deskew, threshold, invert, denoise, trim, rotate, upscale) are
+   available via the `preprocess` field — see below.
 4. **OCR.** One Tesseract.js worker per requested language string is
    created lazily (`ensureWorker`), cached, and registered with a
    shared scheduler (`createScheduler`, retained for lifecycle/
@@ -78,6 +80,48 @@ fixed with the worker-registration fix and covered by
 path exercised by `tests/enterprise.test.js`. Remaining debt:
 `pdf-parse@1.1.1` itself is unmaintained — revisit the dependency
 separately.
+
+## Pre- and post-processing options
+
+`POST /ocr` and `POST /ocr/batch` accept two JSON-object form fields
+(`src/modules/ocr-processing/`):
+
+- **`preprocess`** — `{ width, enlarge, grayscale, normalize, sharpen,
+  denoise (3|5|7 median), invert, threshold ("auto"|0-255),
+  deskew (bool), rotate (degrees), trim }`. Defaults reproduce the
+  historical pipeline above. Deskew estimates the correction angle by
+  maximizing row-projection variance; thresholding uses Otsu when
+  `"auto"`. The response carries `preprocessing: { steps, skewAngle }`.
+- **`postprocess`** — `{ minWordConfidence (0-100), replacements
+  ([{pattern, replacement, flags}]), collapseWhitespace,
+  extractEntities }`. Applied to the OCR result before the Arabic
+  pipeline; `extractEntities` adds emails/URLs/phones/dates/amounts/
+  percentages/numbers extracted from the final text. Invalid JSON in
+  either field → HTTP 400. PDF uploads honour `postprocess` only
+  (pre-processing needs raster pixels).
+
+## Zones
+
+Zones are relative rectangles `{ name, page, x, y, width, height,
+lang? }` (0..1 of image width/height, `lang` optionally overrides the
+request language per zone). Supply them on `POST /ocr` (raster images
+only; PDFs → HTTP 400) by:
+
+- `zones` — JSON array of zone rectangles, or the literal `"auto"` to
+  detect zones first;
+- `zoneSet` — id or name of a saved zone set.
+
+Detection (`POST /ocr/zones/detect`, and `zones=auto`) downscales,
+binarizes (Otsu), and segments text via row/column ink projections into
+blocks/columns in reading order — `src/modules/ocr-processing/zone-detect.js`.
+Each zone is cropped (Sharp `extract`), pre-processed, and OCRed; the
+response adds `zones: [{ name, page, bounds, text, language,
+confidence, preprocessing, ... }]` and sets top-level `text` to the
+zone texts joined with blank lines (confidence = mean of zone
+confidences). Zone sets are CRUD at `/api/v1/ocr/zone-sets`
+(in-memory registry, same lifecycle as automation pipelines) and are
+managed in the UI under **Zone Templates**; OCR Studio draws zone
+overlays on the preview and can run zone OCR with the pre/post options.
 
 ## Modular pipeline
 

@@ -6,6 +6,20 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **OCR zones, pre-processing and post-processing** (`src/modules/ocr-processing/`):
+  per-request `preprocess` options (deskew, rotate, Otsu/manual
+  threshold, invert, median denoise, trim, resize/upscale) and
+  `postprocess` options (word-confidence filter, regex replacements,
+  whitespace collapse, entity extraction) on `POST /ocr` and
+  `/ocr/batch`; automatic text-zone detection via ink projections
+  (`POST /ocr/zones/detect`, `zones=auto`) plus manual zones (inline
+  rectangles, per-zone language) with per-zone OCR results; named zone
+  sets CRUD at `/api/v1/ocr/zone-sets`, applied via the `zoneSet`
+  field. UI: OCR Studio zone overlay/editor and pre/post panels, new
+  **Zone Templates** screen. Tests: `tests/ocr-zones-prepost.test.js`.
+
 ### Fixed
 
 - **OCR execution in the default entry point (`app.js`)** — two
@@ -19,6 +33,12 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   empty text because `.text` was read synchronously from the
   Promise returned by `pdf-parse`; `extractPdfText` is now async
   and awaited by both `/ocr` handlers.
+- **PDF parsing robustness** — `extractPdfText` hands pdf-parse a
+  byteOffset-0 `Uint8Array` copy (the bundled pdf.js misreads pooled
+  Buffers from `fs.readFileSync`, throwing `bad XRef entry` — the cause
+  of intermittent Linux CI failures) and, on parse failure, rebuilds
+  the xref table from scanned object offsets and retries once. The
+  same copy fix is applied at every pdf-parse call site.
 
 ### Changed (repository organisation, branch `chore/repository-organisation`)
 

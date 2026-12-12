@@ -9,6 +9,7 @@
     { id: "overview", label: "Overview" },
     { id: "inbox", label: "Document Inbox" },
     { id: "ocr-studio", label: "OCR Studio" },
+    { id: "zone-templates", label: "Zone Templates" },
     { id: "documents", label: "Documents" },
     { id: "pipelines", label: "Processing Pipelines" },
     { id: "verification", label: "Verification Center" },
