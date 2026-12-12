@@ -35,9 +35,24 @@ const CORS_ORIGINS = process.env.CORS_ORIGINS
 const ALLOWED_EXTENSIONS = [".png", ".jpg", ".jpeg", ".tiff", ".bmp", ".pdf"];
 const ALLOWED_IMAGE_TYPES = ["image/png", "image/jpeg", "image/tiff", "image/bmp"];
 
+function isLoopbackOrigin(origin) {
+  try {
+    const url = new URL(origin);
+    return (
+      (url.protocol === "http:" || url.protocol === "https:") &&
+      (url.hostname === "localhost" || url.hostname === "127.0.0.1" || url.hostname === "::1")
+    );
+  } catch {
+    return false;
+  }
+}
+
 const corsOptions = {
   origin: (origin, callback) => {
-    if (!origin || CORS_ORIGINS.includes(origin)) {
+    // Loopback origins on any port are always allowed: the bundled UI is
+    // served from this same host, and rejecting it (e.g. 127.0.0.1:5000 or
+    // localhost:5001) broke every browser POST with a CORS 500.
+    if (!origin || CORS_ORIGINS.includes(origin) || isLoopbackOrigin(origin)) {
       return callback(null, true);
     }
     return callback(new Error("Not allowed by CORS"));

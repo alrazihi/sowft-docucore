@@ -39,6 +39,17 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   of intermittent Linux CI failures) and, on parse failure, rebuilds
   the xref table from scanned object offsets and retries once. The
   same copy fix is applied at every pdf-parse call site.
+- **Browser CORS rejection of the bundled UI** — the origin callback
+  only allowed the exact `CORS_ORIGINS` list (`localhost:3000`/
+  `localhost:5000`), so opening the UI via `127.0.0.1:5000` or any
+  non-default port (e.g. `localhost:5001` for `app.modular.js`) made
+  every browser POST fail with HTTP 500 `Not allowed by CORS` — Inbox
+  OCR never completed and the OCR Studio preview stayed empty.
+  Loopback origins (`localhost`, `127.0.0.1`, `::1`) on any port are
+  now always allowed in both entry points; non-loopback origins still
+  require explicit listing in `CORS_ORIGINS`. Tests in
+  `tests/security-compat.test.js`; verified with headless Edge (CDP)
+  image + PDF preview flows.
 
 ### Changed (repository organisation, branch `chore/repository-organisation`)
 

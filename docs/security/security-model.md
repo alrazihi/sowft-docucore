@@ -26,8 +26,11 @@ assignment maps keys/tokens to roles via `RBAC_ASSIGNMENTS`.
 
 - `helmet` security headers.
 - CORS restricted to an explicit origin allowlist (`CORS_ORIGINS`;
-  `app.js` has no wildcard branch — an origin is allowed only when
-  listed, or when absent for non-browser clients). Allowed headers
+  `app.js` has no wildcard branch — a non-loopback origin is allowed
+  only when listed, or when absent for non-browser clients). Loopback
+  origins (`localhost`, `127.0.0.1`, `::1`) on any port are always
+  allowed so the bundled UI works on its own host regardless of
+  port/host spelling. Allowed headers
   include `x-api-key` and `Authorization`.
 - Rate limiting: uploads (`RATE_LIMIT_MAX`/`RATE_LIMIT_WINDOW_MS`)
   and text endpoints (3× upload limit) via `express-rate-limit`.

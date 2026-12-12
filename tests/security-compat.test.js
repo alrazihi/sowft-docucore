@@ -185,6 +185,19 @@ describe("Security & Compatibility Regression — Phase 4B.2", () => {
       const res = await request("GET", "/health", { Origin: "http://localhost:3000" });
       assert.strictEqual(res.status, 200);
     });
+
+    it("loopback origins on any port are allowed", async () => {
+      for (const origin of ["http://localhost:5001", "http://127.0.0.1:5000", "http://127.0.0.1:5999"]) {
+        const res = await request("GET", "/health", { Origin: origin });
+        assert.strictEqual(res.status, 200, `${origin} should be allowed`);
+        assert.strictEqual(res.headers["access-control-allow-origin"], origin);
+      }
+    });
+
+    it("non-loopback origins outside CORS_ORIGINS are rejected", async () => {
+      const res = await request("GET", "/health", { Origin: "https://evil.example.com" });
+      assert.ok([403, 500].includes(res.status), `unexpected status ${res.status}`);
+    });
   });
 
   // ---------- Versioned health (default entry point) ----------
