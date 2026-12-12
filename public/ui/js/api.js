@@ -99,10 +99,25 @@
         const res = await fetch(url, init);
         this._pendingRequests.delete(requestId);
 
+        // Self-heal the loopback dev case: no key in this browser, server
+        // answered 401 — fetch the dev seed (loopback-only, see app.js),
+        // apply the key, and retry once. No-op against real deployments
+        // (dev-seed is an empty stub there).
+        if (res.status === 401 && !this.apiKey && !options._devKeyRetried) {
+          const recovered = await this._recoverDevKey().catch(() => null);
+          if (recovered) {
+            return this._request(method, url, body, { ...options, _devKeyRetried: true });
+          }
+        }
+
         if (!res.ok) {
           const errData = await res.json().catch(() => ({}));
+          let message = errData.error || method + " " + url + " failed: " + res.status;
+          if (res.status === 401 && /authentication required/i.test(message)) {
+            message += " — click API Key in the header (or open Users & Permissions) and enter the server API key for this deployment.";
+          }
           throw new APIError(
-            errData.error || method + " " + url + " failed: " + res.status,
+            message,
             res.status,
             url,
             errData
@@ -129,6 +144,16 @@
           if (err instanceof CancellationError || err instanceof APIError) throw err;
           throw new APIError("Request failed: " + (err.message || err), 0, path, null);
         });
+    },
+
+    async _recoverDevKey() {
+      const res = await fetch(this.base + "/js/dev-seed.js");
+      if (!res.ok) return null;
+      const text = await res.text();
+      const match = /"sowftApiKey"\s*,\s*"([^"]+)"/.exec(text || "");
+      if (!match) return null;
+      this.setApiKey(match[1]);
+      return match[1];
     },
 
     cancelAll() {

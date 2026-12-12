@@ -129,7 +129,7 @@
             <input type="text" id="vr-documentId" class="form-control form-control-sm" placeholder="Document ID" value="${escapeHtml(state.documentId || "")}">
           </div>
           <div class="col-md-3 d-flex align-items-end">
-            <button class="btn w-100" onclick="applyFilters()">Apply</button>
+            <button class="btn w-100" id="vr-applyBtn">Apply</button>
           </div>
         </div>`;
     }
@@ -139,7 +139,10 @@
         return `<div class="alert info text-center">Loading review queue…</div>`;
       }
       if (state.error) {
-        return `<div class="alert error"><strong>Error:</strong> ${escapeHtml(state.error)}</div>`;
+        const authHint = /authentication required/i.test(state.error)
+          ? `<p class="small mt-2">Set your API key in <a href="#/users-permissions">Users &amp; Permissions</a> (or the API Key button in the header), then retry.</p>`
+          : "";
+        return `<div class="alert error"><strong>Error:</strong> ${escapeHtml(state.error)}${authHint}</div>`;
       }
       if (state.tasks.length === 0) {
         return `<div class="alert info text-center">No ${state.status} review tasks found.</div>`;
@@ -218,7 +221,7 @@
           <div class="card mb-3">
             <div class="card-header">Corrections</div>
             <div class="card-body">
-              <button class="btn sm" onclick="showCorrectionModal()">Add Correction</button>
+              <button class="btn sm" data-task-action="correction">Add Correction</button>
               <div class="mt-2">
                 ${renderCorrections(t)}
               </div>
@@ -238,19 +241,19 @@
       const state = t.state;
       if (state === "pending") {
         return `
-          <button class="btn primary" onclick="startTask('${t.id}')">Start Review</button>
-          <button class="btn" onclick="assignTask('${t.id}')">Assign</button>
+          <button class="btn primary" data-task-action="start" data-task-id="${escapeHtml(t.id)}">Start Review</button>
+          <button class="btn" data-task-action="assign" data-task-id="${escapeHtml(t.id)}">Assign</button>
         `;
       }
       if (state === "in_progress") {
         return `
-          <button class="btn success" onclick="approveTask('${t.id}')">Approve</button>
-          <button class="btn danger" onclick="rejectTask('${t.id}')">Reject</button>
-          <button class="btn" onclick="addNote('${t.id}')">Add Note</button>
+          <button class="btn success" data-task-action="approve" data-task-id="${escapeHtml(t.id)}">Approve</button>
+          <button class="btn danger" data-task-action="reject" data-task-id="${escapeHtml(t.id)}">Reject</button>
+          <button class="btn" data-task-action="note" data-task-id="${escapeHtml(t.id)}">Add Note</button>
         `;
       }
       if (state === "approved" || state === "rejected" || state === "completed") {
-        return `<button class="btn secondary" onclick="viewHistory('${t.id}')">View History</button>`;
+        return `<button class="btn secondary" data-task-action="history" data-task-id="${escapeHtml(t.id)}">View History</button>`;
       }
       return "";
     }
@@ -303,9 +306,32 @@
       if (refreshBtn) {
         refreshBtn.addEventListener("click", () => fetchTasks(true));
       }
+
+      // Apply filters button (bound, not inline — CSP script-src-attr 'none')
+      const applyBtn = document.getElementById("vr-applyBtn");
+      if (applyBtn) {
+        applyBtn.addEventListener("click", () => { if (global.applyFilters) global.applyFilters(); });
+      }
+
+      // Task action buttons (bound, not inline handlers)
+      const taskActions = {
+        start: global.startTask,
+        assign: global.assignTask,
+        approve: global.approveTask,
+        reject: global.rejectTask,
+        note: global.addNote,
+        history: global.viewHistory,
+        correction: global.showCorrectionModal,
+      };
+      root.querySelectorAll("[data-task-action]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const fn = taskActions[btn.dataset.taskAction];
+          if (fn) fn(btn.dataset.taskId);
+        });
+      });
     }
 
-    // Expose action functions on window for inline handlers
+    // Action functions used by bindEvents (data-task-action buttons)
     global.startTask = (taskId) => updateTask(taskId, { action: "start" });
     global.approveTask = (taskId) => approveTaskApi(taskId);
     global.rejectTask = (taskId) => {

@@ -34,7 +34,19 @@
           </select>
           <button class="btn icon" id="themeToggle" title="Toggle theme">Theme</button>
           <button class="btn icon" id="helpBtn" title="Help">?</button>
-          <button class="btn sm" id="apiKeyBtn" title="Set API key for /api/v1 endpoints">API Key</button>
+          <div class="dropdown" id="apiKeyDropdown">
+            <button class="btn sm" id="apiKeyBtn" title="Set API key for /api/v1 endpoints">API Key</button>
+            <div class="dropdown-menu" id="apiKeyForm">
+              <div style="padding:6px 8px;min-width:270px">
+                <input type="password" id="apiKeyInput" class="input" style="width:100%" placeholder="API key" autocomplete="off">
+                <div class="flex gap-2" style="margin-top:8px">
+                  <button class="btn primary sm" id="apiKeySaveBtn">Save</button>
+                  <button class="btn sm" id="apiKeyClearBtn">Clear</button>
+                </div>
+                <p class="small text-muted" style="margin:8px 0 0">Stored only in this browser; sent as <code>x-api-key</code>.</p>
+              </div>
+            </div>
+          </div>
           <div class="dropdown">
             <div class="btn icon" id="userMenu" title="User profile">U</div>
             <div class="dropdown-menu">
@@ -50,6 +62,7 @@
     </div>
   </div>
   <div class="toasts" id="toasts"></div>
+  <script src="js/dev-seed.js"></script>
   <script src="js/components.js"></script>
   <script src="js/api.js"></script>
   <script src="js/store.js"></script>

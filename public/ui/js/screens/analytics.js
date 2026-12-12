@@ -42,8 +42,23 @@
       root.innerHTML = `
         <div class="alert error">
           <strong>Analytics unavailable:</strong> ${escapeHtml(errors.join("; "))}
-          <p class="small mt-2">These endpoints require an API key with <code>document:read</code> / review permissions. Use the <strong>API Key</strong> button in the header, then reload this screen.</p>
+          <p class="small mt-2">These endpoints require an API key with <code>document:read</code> / review permissions. Paste your key below (or use the <strong>API Key</strong> button in the header), then save to retry.</p>
+          <div class="flex gap-2 mt-2">
+            <input type="password" id="anaApiKeyInput" class="input" style="flex:1" placeholder="Paste API key, then save to retry" autocomplete="off">
+            <button class="btn primary sm" id="anaSaveKeyBtn">Save key &amp; retry</button>
+          </div>
         </div>`;
+      const keyInput = root.querySelector ? root.querySelector("#anaApiKeyInput") : null;
+      const saveBtn = root.querySelector ? root.querySelector("#anaSaveKeyBtn") : null;
+      if (keyInput && saveBtn) {
+        const saveKeyAndRetry = () => {
+          const api = getAPI();
+          if (api.setApiKey) api.setApiKey(keyInput.value.trim());
+          load();
+        };
+        saveBtn.addEventListener("click", saveKeyAndRetry);
+        keyInput.addEventListener("keydown", (e) => { if (e.key === "Enter") saveKeyAndRetry(); });
+      }
       return;
     }
 

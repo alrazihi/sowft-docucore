@@ -71,8 +71,8 @@
           <div class="card-header flex between">
             <span>Document Repository</span>
             <div class="flex gap-2">
-              <button class="btn sm" onclick="window.dispatchEvent(new Event('docs:refresh'))">Refresh</button>
-              <button class="btn sm primary" onclick="showAddDocModal()">Add Document</button>
+              <button class="btn sm" id="docsRefreshBtn">Refresh</button>
+              <button class="btn sm primary" id="docsAddBtn">Add Document</button>
             </div>
           </div>
           <div class="card-body p-0">
@@ -89,7 +89,12 @@
 
     function renderErrorBanner() {
       if (state.loading) return `<div class="alert info">Loading documents…</div>`;
-      if (state.error) return `<div class="alert error"><strong>Error:</strong> ${escapeHtml(state.error)}</div>`;
+      if (state.error) {
+        const authHint = /authentication required/i.test(state.error)
+          ? `<p class="small mt-2">Set your API key in <a href="#/users-permissions">Users &amp; Permissions</a> (or the API Key button in the header), then Refresh.</p>`
+          : "";
+        return `<div class="alert error"><strong>Error:</strong> ${escapeHtml(state.error)}${authHint}</div>`;
+      }
       if (state.total === 0 && !state.search) return `<div class="alert info">No documents found. Use "Add Document" to register a new document.</div>`;
       return "";
     }
@@ -172,10 +177,10 @@
         <nav>
           <ul class="pagination justify-content-center small">
             <li class="page-item ${state.page === 1 ? "disabled" : ""}">
-              <button class="page-link" onclick="window.dispatchEvent(new Event('docs:page:prev'))">Prev</button>
+              <button class="page-link">Prev</button>
             </li>
             <li class="page-item ${state.page * state.size >= state.total ? "disabled" : ""}">
-              <button class="page-link" onclick="window.dispatchEvent(new Event('docs:page:next'))">Next</button>
+              <button class="page-link">Next</button>
             </li>
           </ul>
         </nav>`;
@@ -224,6 +229,13 @@
     }
 
     function bindEvents() {
+      // Refresh / Add Document buttons (bound here, not inline handlers —
+      // CSP script-src-attr 'none' blocks inline event attributes).
+      const refreshBtn = document.getElementById("docsRefreshBtn");
+      if (refreshBtn) refreshBtn.addEventListener("click", () => fetchDocuments(true));
+      const addBtn = document.getElementById("docsAddBtn");
+      if (addBtn) addBtn.addEventListener("click", showAddDocModal);
+
       // Search input
       const searchInput = document.getElementById("docs-search");
       if (searchInput) {
@@ -292,6 +304,47 @@
       window.addEventListener("docs:refresh", () => fetchDocuments(true));
       window.addEventListener("docs:page:prev", () => { if (state.page > 1) state.page--; fetchDocuments(); });
       window.addEventListener("docs:page:next", () => { if (state.page * state.size < state.total) state.page++; fetchDocuments(); });
+    }
+
+    function showAddDocModal() {
+      if (!DS.modal) {
+        DS.toast({ type: "error", message: "Add Document dialog unavailable" });
+        return;
+      }
+      DS.modal({
+        title: "Add Document",
+        body:
+          "<label>Title</label>" +
+          '<input id="addDocTitle" class="input" style="width:100%" placeholder="Document title">' +
+          '<label style="display:block;margin-top:10px">Doc Type</label>' +
+          '<input id="addDocType" class="input" style="width:100%" value="document">' +
+          '<label style="display:block;margin-top:10px">Content (optional)</label>' +
+          '<textarea id="addDocContent" class="textarea" rows="4" style="width:100%"></textarea>',
+        footer:
+          '<button class="btn sm" data-close>Cancel</button>' +
+          '<button class="btn primary sm" id="addDocSaveBtn">Save</button>',
+      });
+      const saveBtn = document.getElementById("addDocSaveBtn");
+      if (saveBtn) {
+        saveBtn.addEventListener("click", async () => {
+          const title = (document.getElementById("addDocTitle")?.value || "").trim();
+          if (!title) {
+            DS.toast({ type: "error", message: "Title is required" });
+            return;
+          }
+          const docType = (document.getElementById("addDocType")?.value || "").trim() || "document";
+          const content = (document.getElementById("addDocContent")?.value || "").trim();
+          try {
+            await API.postJson("/api/v1/documents", { title, docType, ...(content ? { content } : {}) });
+            DS.toast({ type: "success", message: "Document added" });
+            const closeBtn = document.querySelector("[data-close]");
+            if (closeBtn) closeBtn.click();
+            fetchDocuments(true);
+          } catch (err) {
+            DS.toast({ type: "error", message: err.message || "Failed to add document" });
+          }
+        });
+      }
     }
 
     // Initial load

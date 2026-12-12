@@ -27,8 +27,23 @@
       root.innerHTML = `
         <div class="alert error">
           <strong>Failed to load documents:</strong> ${escapeHtml(error.message || "request failed")}
-          <p class="small mt-2">This screen uses <code>GET /api/v1/documents</code>. Use the <strong>API Key</strong> button in the header if your key has the <code>document:read</code> permission.</p>
+          <p class="small mt-2">This screen uses <code>GET /api/v1/documents</code>. Paste your API key below (or use the <strong>API Key</strong> button in the header) — it needs the <code>document:read</code> permission.</p>
+          <div class="flex gap-2 mt-2">
+            <input type="password" id="clsApiKeyInput" class="input" style="flex:1" placeholder="Paste API key, then save to retry" autocomplete="off">
+            <button class="btn primary sm" id="clsSaveKeyBtn">Save key &amp; retry</button>
+          </div>
         </div>`;
+      const keyInput = root.querySelector ? root.querySelector("#clsApiKeyInput") : null;
+      const saveBtn = root.querySelector ? root.querySelector("#clsSaveKeyBtn") : null;
+      if (keyInput && saveBtn) {
+        const saveKeyAndRetry = () => {
+          const api = getAPI();
+          if (api.setApiKey) api.setApiKey(keyInput.value.trim());
+          load();
+        };
+        saveBtn.addEventListener("click", saveKeyAndRetry);
+        keyInput.addEventListener("keydown", (e) => { if (e.key === "Enter") saveKeyAndRetry(); });
+      }
       return;
     }
 

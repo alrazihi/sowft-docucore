@@ -90,17 +90,37 @@
         });
       }
 
-      // API key button (header) — stored in this browser, sent as x-api-key
+      // API key button (header) — inline form (the browser prompt dialog
+      // can be blocked in embedded browsers). Stored in this browser,
+      // sent as x-api-key.
       const apiKeyBtn = document.getElementById("apiKeyBtn");
-      if (apiKeyBtn) {
+      const apiKeyForm = document.getElementById("apiKeyForm");
+      const apiKeyInput = document.getElementById("apiKeyInput");
+      const apiKeySaveBtn = document.getElementById("apiKeySaveBtn");
+      const apiKeyClearBtn = document.getElementById("apiKeyClearBtn");
+      const apiKeyDropdown = document.getElementById("apiKeyDropdown");
+      if (apiKeyBtn && apiKeyForm && apiKeyInput) {
+        let apiKeyOpen = false;
+        const setOpen = (open) => {
+          apiKeyOpen = open;
+          apiKeyForm.classList.toggle("show", open);
+        };
+        const saveApiKey = (key) => {
+          if (global.API) global.API.setApiKey(key);
+          if (global.DS) global.DS.toast({ type: "success", message: key ? "API key saved" : "API key cleared" });
+          setOpen(false);
+          route();
+        };
         apiKeyBtn.addEventListener("click", () => {
-          const current = (global.API && global.API.apiKey) || "";
-          const key = prompt("Enter API key for /api/v1 endpoints (stored only in this browser; empty clears it):", current);
-          if (key !== null && global.API) {
-            global.API.setApiKey(key.trim());
-            if (global.DS) global.DS.toast({ type: "success", message: key.trim() ? "API key saved" : "API key cleared" });
-            route();
-          }
+          if (!apiKeyOpen) apiKeyInput.value = (global.API && global.API.apiKey) || "";
+          setOpen(!apiKeyOpen);
+          if (apiKeyOpen && apiKeyInput.focus) apiKeyInput.focus();
+        });
+        if (apiKeySaveBtn) apiKeySaveBtn.addEventListener("click", () => saveApiKey(apiKeyInput.value.trim()));
+        if (apiKeyClearBtn) apiKeyClearBtn.addEventListener("click", () => { apiKeyInput.value = ""; saveApiKey(""); });
+        apiKeyInput.addEventListener("keydown", (e) => { if (e.key === "Enter") saveApiKey(apiKeyInput.value.trim()); });
+        document.addEventListener("click", (e) => {
+          if (apiKeyOpen && apiKeyDropdown && apiKeyDropdown.contains && !apiKeyDropdown.contains(e.target)) setOpen(false);
         });
       }
 
