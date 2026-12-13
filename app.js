@@ -16,6 +16,8 @@ const { preprocessImageBuffer } = require("./src/modules/ocr-processing/preproce
 const { applyPostProcessing, extractEntities } = require("./src/modules/ocr-processing/postprocess");
 const { detectTextZones } = require("./src/modules/ocr-processing/zone-detect");
 const zonesModule = require("./src/modules/ocr-processing/zones");
+const paddleModule = require("./src/modules/ocr-processing/paddle");
+const formTemplatesModule = require("./src/modules/ocr-processing/form-templates");
 const { isBmp, decodeBmpToPng } = require("./src/modules/ocr-processing/bmp");
 const { createUserStore } = require("./src/modules/auth/user-store");
 const userStore = createUserStore();
@@ -427,7 +429,7 @@ function buildOcrResponse(result, lang, arabicOptions = {}, postOptions = {}, pr
   return response;
 }
 
-const api = { runOcr, extractPdfText, repairPdfXref, getScheduler, buildOcrResponse, preprocessImage, preprocessImageWithInfo, preprocessImageBuffer, applyPostProcessing, extractEntities, detectTextZones, zonesModule, userStore };
+const api = { runOcr, extractPdfText, repairPdfXref, getScheduler, buildOcrResponse, preprocessImage, preprocessImageWithInfo, preprocessImageBuffer, applyPostProcessing, extractEntities, detectTextZones, zonesModule, paddleModule, formTemplatesModule, userStore };
 
 // Optional local-dev convenience: when UI_DEV_API_KEY is set, seed this
 // browser's API key (localStorage "sowftApiKey", read by js/api.js) so a
@@ -482,7 +484,7 @@ app.get("/api", (req, res) => {
   res.json({
     service: "multilingual-ocr-service",
     status: "running",
-    endpoints: ["/health", "/api/v1/health", "/ocr", "/ocr/batch", "/ocr/zones/detect", "/auth/config", "/auth/login", "/auth/register", "/auth/me", "/auth/logout", "/api/v1/ocr/zone-sets", "/text/arabic/normalize", "/text/arabic/analyze", "/text/french/normalize", "/text/french/analyze"],
+    endpoints: ["/health", "/api/v1/health", "/ocr", "/ocr/batch", "/ocr/zones/detect", "/ocr/form-extract", "/api/v1/paddle/status", "/api/v1/form-templates", "/api/v1/form-templates/detect", "/auth/config", "/auth/login", "/auth/register", "/auth/me", "/auth/logout", "/api/v1/ocr/zone-sets", "/text/arabic/normalize", "/text/arabic/analyze", "/text/french/normalize", "/text/french/analyze"],
     supportedLanguages: VALID_LANGUAGES,
     maxFileSize: `${MAX_FILE_SIZE / 1024 / 1024}MB`,
   });
@@ -810,6 +812,158 @@ app.delete("/api/v1/ocr/zone-sets/:id", (req, res) => {
     return res.status(404).json({ error: "Zone set not found" });
   }
   res.status(204).send();
+});
+
+// --- PaddleOCR-assisted form templates -------------------------------------
+// PaddleOCR detects text boxes on a sample document; buildFormTemplate
+// proposes fields; saved templates extract values from later documents.
+
+app.get("/api/v1/paddle/status", async (req, res) => {
+  const status = await paddleModule.paddleStatus({ refresh: req.query.refresh === "true" });
+  res.json(status);
+});
+
+app.post("/api/v1/form-templates/detect", uploadLimiter, upload.single("file"), async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: "No file uploaded" });
+  try {
+    const formatError = validateImageFormat(req.file);
+    if (formatError) return res.status(400).json({ error: formatError });
+    const sizeError = validateFileSize(req.file);
+    if (sizeError) return res.status(400).json({ error: sizeError });
+    const contentError = await validateImageContent(req.file.path);
+    if (contentError) return res.status(400).json({ error: contentError });
+    if (path.extname(req.file.originalname).toLowerCase() === ".pdf") {
+      return res.status(400).json({ error: "Form-template detection requires a raster image upload" });
+    }
+    const lang = String(req.body.lang || "eng").split("+")[0];
+    if (!["eng", "ara", "fra"].includes(lang)) {
+      return res.status(400).json({ error: `Unsupported paddle language: ${req.body.lang}. Allowed: eng, ara, fra.` });
+    }
+    const detected = await paddleModule.detectWithPaddle(fs.readFileSync(req.file.path), { lang });
+    const proposal = paddleModule.buildFormTemplate(detected.detections, { width: detected.width, height: detected.height });
+    proposal.source = { ...proposal.source, lang, engine: "paddleocr" };
+    const body = { proposal, page: { width: detected.width, height: detected.height }, detections: detected.detections.length };
+    if (req.body.save === "true") {
+      const template = formTemplatesModule.createFormTemplateFromProposal({
+        name: req.body.name,
+        proposal,
+        description: req.body.description,
+        lang: req.body.lang,
+      });
+      return res.status(201).json({ ...body, template });
+    }
+    res.json(body);
+  } catch (err) {
+    console.error("Form template detection error:", err.message);
+    if (err.status) return res.status(err.status).json({ error: err.message });
+    res.status(500).json({ error: "Form template detection failed" });
+  } finally {
+    if (req.file && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+  }
+});
+
+app.post("/api/v1/form-templates", (req, res) => {
+  try {
+    const body = req.body || {};
+    const template = body.proposal
+      ? formTemplatesModule.createFormTemplateFromProposal({ name: body.name, proposal: body.proposal, description: body.description, lang: body.lang })
+      : formTemplatesModule.createFormTemplate(body);
+    res.status(201).json({ template });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.get("/api/v1/form-templates", (req, res) => {
+  res.json({ templates: formTemplatesModule.listFormTemplates() });
+});
+
+app.get("/api/v1/form-templates/:id", (req, res) => {
+  const template = formTemplatesModule.getFormTemplate(req.params.id);
+  if (!template) return res.status(404).json({ error: "Form template not found" });
+  res.json({ template });
+});
+
+app.put("/api/v1/form-templates/:id", (req, res) => {
+  try {
+    const template = formTemplatesModule.updateFormTemplate(req.params.id, req.body || {});
+    if (!template) return res.status(404).json({ error: "Form template not found" });
+    res.json({ template });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.delete("/api/v1/form-templates/:id", (req, res) => {
+  if (!formTemplatesModule.deleteFormTemplate(req.params.id)) {
+    return res.status(404).json({ error: "Form template not found" });
+  }
+  res.status(204).send();
+});
+
+app.post("/ocr/form-extract", uploadLimiter, upload.single("file"), async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: "No file uploaded" });
+  const cleanup = () => { if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path); };
+  try {
+    const formatError = validateImageFormat(req.file);
+    if (formatError) { cleanup(); return res.status(400).json({ error: formatError }); }
+    const sizeError = validateFileSize(req.file);
+    if (sizeError) { cleanup(); return res.status(400).json({ error: sizeError }); }
+    const contentError = await validateImageContent(req.file.path);
+    if (contentError) { cleanup(); return res.status(400).json({ error: contentError }); }
+    if (path.extname(req.file.originalname).toLowerCase() === ".pdf") {
+      cleanup();
+      return res.status(400).json({ error: "Form extraction requires a raster image upload; PDF uploads use embedded-text extraction" });
+    }
+
+    let template = null;
+    const templateRef = req.body.templateId || req.body.template;
+    if (templateRef) {
+      template = formTemplatesModule.getFormTemplate(String(templateRef));
+      if (!template) {
+        cleanup();
+        return res.status(404).json({ error: `Form template '${templateRef}' not found` });
+      }
+    } else if (req.body.templateJson) {
+      try {
+        const inline = parseJsonBodyField(req.body.templateJson, "templateJson");
+        template = { name: inline.name || "inline", fields: formTemplatesModule.validateFields(inline.fields) };
+      } catch (parseErr) {
+        cleanup();
+        return res.status(parseErr.status || 400).json({ error: parseErr.message });
+      }
+    } else {
+      cleanup();
+      return res.status(400).json({ error: "Provide templateId (saved template) or templateJson (inline fields)" });
+    }
+
+    const lang = req.body.lang || template.lang || "eng";
+    const langError = validateLanguage(lang);
+    if (langError) { cleanup(); return res.status(400).json({ error: langError }); }
+
+    const fileBuffer = fs.readFileSync(req.file.path);
+    const meta = await sharp(fileBuffer).metadata();
+    if (!meta.width || !meta.height) throw new Error("Could not read image dimensions");
+    // Full-page OCR on the untouched raster so word boxes stay in
+    // template coordinates (no resize/rotate/padding distortion).
+    const result = await api.runOcr(fileBuffer, lang);
+    const extracted = paddleModule.extractFields(template, result.words || [], { width: meta.width, height: meta.height });
+    res.json({
+      template: { id: template.id || null, name: template.name },
+      lang,
+      text: result.text || "",
+      confidence: result.confidence || 0,
+      values: extracted.values,
+      fields: extracted.fields,
+    });
+  } catch (err) {
+    console.error("Form extraction error:", err.message);
+    if (err.status) res.status(err.status).json({ error: err.message });
+    else if (err.message && err.message.includes("timeout")) res.status(408).json({ error: "OCR processing timed out" });
+    else res.status(500).json({ error: "Form extraction failed" });
+  } finally {
+    cleanup();
+  }
 });
 
 app.post("/text/arabic/normalize", textLimiter, express.text({ type: "text/plain", limit: "1mb" }), (req, res) => {

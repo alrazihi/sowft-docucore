@@ -137,6 +137,36 @@ confidences). Zone sets are CRUD at `/api/v1/ocr/zone-sets`
 managed in the UI under **Zone Templates**; OCR Studio draws zone
 overlays on the preview and can run zone OCR with the pre/post options.
 
+## Form templates (PaddleOCR-assisted)
+
+PaddleOCR acts as an AI helper for building **form-extraction
+templates** from a sample document:
+
+1. `POST /api/v1/form-templates/detect` (multipart `file`, optional
+   `lang` eng/fra/ara) runs PaddleOCR detection+recognition
+   (`scripts/paddleocr_detect.py`, spawned via `PADDLE_PYTHON`) and
+   proposes fields: label/value pairs (same-line or label-above-value)
+   become named fields with relative boxes and sample values
+   (`src/modules/ocr-processing/paddle.js:buildFormTemplate`).
+2. Save the proposal via `POST /api/v1/form-templates`
+   `{ name, proposal }` (or manual `{ name, fields }`); CRUD mirrors
+   zone sets at `/api/v1/form-templates` (`form-templates.js`,
+   in-memory registry).
+3. `POST /ocr/form-extract` (multipart `file` + `templateId`, or
+   inline `templateJson`) OCRs the full page once and assigns words to
+   fields by box containment — response `{ values, fields[].value }`.
+   Raster images only (PDFs → HTTP 400), no pre-processing distortion
+   so word boxes stay in template coordinates.
+
+PaddleOCR is optional: without it installed the detect endpoint
+returns HTTP 503 with install instructions and nothing else changes.
+Install with `pip install -r scripts/requirements-paddle.txt` into
+the interpreter named by `PADDLE_PYTHON` (default `python`);
+`GET /api/v1/paddle/status` reports availability/version. The UI
+exposes the flow in **Zone Templates → Form Templates (PaddleOCR)**.
+Templates are also convertible to OCR zones (`templateToZones`) for
+use with `POST /ocr { zones }`.
+
 ## Modular pipeline
 
 `app.modular.js` wires the stage libraries (`src/modules/ingestion`,

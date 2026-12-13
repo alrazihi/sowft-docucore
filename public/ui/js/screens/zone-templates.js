@@ -7,7 +7,7 @@
 (function (global) {
   "use strict";
 
-  const state = { zoneSets: [], error: null };
+  const state = { zoneSets: [], error: null, formTemplates: [], paddle: null, proposal: null, ftError: null, ftResults: null };
 
   async function load() {
     const root = document.getElementById("screen-root");
@@ -28,6 +28,19 @@
           <strong>Failed to load zone sets:</strong> ${escapeHtml(fetchError.message || "request failed")}
         </div>`;
       return;
+    }
+
+    // Form templates + PaddleOCR status (best-effort; zone sets above are primary).
+    try {
+      const tplRes = await global.API.get("/api/v1/form-templates");
+      state.formTemplates = tplRes.templates || [];
+    } catch (err) {
+      state.formTemplates = [];
+    }
+    try {
+      state.paddle = await global.API.get("/api/v1/paddle/status");
+    } catch (err) {
+      state.paddle = { available: false, error: err.message };
     }
 
     root.innerHTML = `
@@ -59,12 +72,63 @@
           </div>
           <button class="btn primary" id="zsSaveBtn">Save zone set</button>
         </div>
+      </div>
+
+      <div class="card mt-3">
+        <div class="card-header"><h5 class="mb-0">Form Templates (PaddleOCR)</h5></div>
+        <div class="card-body">
+          <p class="small text-muted">Upload a sample form: PaddleOCR detects the text boxes and proposes named extraction fields (label/value pairs). Save the proposal as a template, then extract the same fields from similar documents with <code>POST /ocr/form-extract</code>.</p>
+          <div id="ftPaddleStatus">${renderPaddleStatus()}</div>
+          <div id="ftError">${state.ftError ? `<div class="alert error">${escapeHtml(state.ftError)}</div>` : ""}</div>
+
+          <h6>1 · Detect fields from a sample document</h6>
+          <div class="mb-2">
+            <label class="label">Sample image
+              <input class="input" id="ftDetectFile" type="file" accept=".png,.jpg,.jpeg,.tiff,.bmp">
+            </label>
+          </div>
+          <div class="mb-2">
+            <label class="label">Language
+              <select class="input" id="ftLang">
+                <option value="eng">English</option>
+                <option value="fra">Français</option>
+                <option value="ara">العربية</option>
+              </select>
+            </label>
+          </div>
+          <button class="btn primary" id="ftDetectBtn">Detect fields with PaddleOCR</button>
+          <div id="ftProposal" class="mt-2">${renderProposal()}</div>
+
+          <h6 class="mt-3">2 · Saved form templates</h6>
+          <div id="ftList">${renderFormList()}</div>
+
+          <h6 class="mt-3">3 · Extract values with a template</h6>
+          <div class="mb-2">
+            <label class="label">Document image
+              <input class="input" id="ftExtractFile" type="file" accept=".png,.jpg,.jpeg,.tiff,.bmp">
+            </label>
+          </div>
+          <div class="mb-2">
+            <label class="label">Template
+              <select class="input" id="ftExtractTemplate">${renderTemplateOptions()}</select>
+            </label>
+          </div>
+          <button class="btn primary" id="ftExtractBtn">Extract fields</button>
+          <div id="ftResults" class="mt-2">${renderExtractResults()}</div>
+        </div>
       </div>`;
 
     root.querySelector("#zsSaveBtn").addEventListener("click", saveZoneSet);
     root.querySelectorAll("[data-zs-delete]").forEach((btn) => {
       btn.addEventListener("click", () => deleteZoneSet(btn.dataset.zsDelete));
     });
+    root.querySelector("#ftDetectBtn").addEventListener("click", detectFormTemplate);
+    root.querySelector("#ftExtractBtn").addEventListener("click", extractWithTemplate);
+    root.querySelectorAll("[data-ft-delete]").forEach((btn) => {
+      btn.addEventListener("click", () => deleteFormTemplate(btn.dataset.ftDelete));
+    });
+    const saveBtn = root.querySelector("#ftSaveProposalBtn");
+    if (saveBtn) saveBtn.addEventListener("click", saveFormProposal);
   }
 
   function renderList() {
@@ -135,6 +199,164 @@
       state.error = err.message || "Failed to delete zone set";
       render();
     }
+  }
+
+  /* ---------------- Form templates (PaddleOCR) ---------------- */
+
+  function renderPaddleStatus() {
+    const p = state.paddle;
+    if (!p) return "";
+    if (p.available) {
+      return `<div class="alert unavailable"><strong>PaddleOCR ready</strong> — version ${escapeHtml(p.version || "?")} via <code>${escapeHtml(p.python || "python")}</code>.</div>`;
+    }
+    return `<div class="alert error"><strong>PaddleOCR not installed</strong> for <code>${escapeHtml(p.python || "python")}</code>. The rest of the service works normally; run <code>pip install -r scripts/requirements-paddle.txt</code> to enable template detection.</div>`;
+  }
+
+  function renderProposal() {
+    const proposal = state.proposal;
+    if (!proposal) return "";
+    const fields = proposal.fields || [];
+    if (!fields.length) return `<div class="alert unavailable">No fields detected — try a clearer sample image.</div>`;
+    return `
+      <div class="table-responsive">
+        <table class="table table-sm">
+          <thead><tr><th>Field</th><th>Label</th><th>Sample value</th><th>Conf.</th></tr></thead>
+          <tbody>
+            ${fields.map((f) => `
+              <tr>
+                <td><code>${escapeHtml(f.name)}</code></td>
+                <td>${escapeHtml(f.label || "—")}</td>
+                <td>${escapeHtml(f.sampleValue || "—")}</td>
+                <td>${escapeHtml(f.confidence == null ? "—" : f.confidence)}</td>
+              </tr>`).join("")}
+          </tbody>
+        </table>
+      </div>
+      <div class="mb-2">
+        <label class="label">Template name
+          <input class="input" id="ftTemplateName" type="text" placeholder="e.g. invoice-form">
+        </label>
+      </div>
+      <button class="btn primary" id="ftSaveProposalBtn">Save template</button>`;
+  }
+
+  function renderFormList() {
+    if (!state.formTemplates.length) {
+      return `<div class="alert unavailable">No form templates saved yet. Detect fields from a sample above to create one.</div>`;
+    }
+    return `
+      <div class="table-responsive">
+        <table class="table table-sm">
+          <thead><tr><th>Name</th><th>Fields</th><th>Source</th><th>Updated</th><th>Actions</th></tr></thead>
+          <tbody>
+            ${state.formTemplates.map((t) => `
+              <tr>
+                <td>${escapeHtml(t.name)}</td>
+                <td>${(t.fields || []).length}</td>
+                <td>${escapeHtml((t.source && t.source.engine) || "manual")}</td>
+                <td>${escapeHtml(t.updatedAt || "—")}</td>
+                <td><button class="btn sm danger" data-ft-delete="${escapeHtml(t.id)}">Delete</button></td>
+              </tr>`).join("")}
+          </tbody>
+        </table>
+      </div>`;
+  }
+
+  function renderTemplateOptions() {
+    if (!state.formTemplates.length) return `<option value="">— none saved —</option>`;
+    return state.formTemplates
+      .map((t) => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}</option>`)
+      .join("");
+  }
+
+  function renderExtractResults() {
+    const res = state.ftResults;
+    if (!res) return "";
+    const rows = (res.fields || [])
+      .map((f) => `<tr><td><code>${escapeHtml(f.name)}</code></td><td>${escapeHtml(f.value || "—")}</td><td>${escapeHtml(f.found ? f.confidence : "—")}</td></tr>`)
+      .join("");
+    return `
+      <div class="table-responsive">
+        <table class="table table-sm">
+          <thead><tr><th>Field</th><th>Value</th><th>Conf.</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>`;
+  }
+
+  async function detectFormTemplate() {
+    const fileInput = document.getElementById("ftDetectFile");
+    const file = fileInput && fileInput.files && fileInput.files[0];
+    state.ftError = null;
+    state.proposal = null;
+    if (!file) {
+      state.ftError = "Choose a sample document image first.";
+      await load();
+      return;
+    }
+    const form = new FormData();
+    form.append("file", file);
+    form.append("lang", document.getElementById("ftLang").value);
+    try {
+      const res = await global.API.postForm("/api/v1/form-templates/detect", form);
+      state.proposal = res.proposal;
+      if (global.DS && global.DS.toast) global.DS.toast({ type: "success", message: `${(res.proposal.fields || []).length} fields detected` });
+    } catch (err) {
+      state.ftError = err.message || "Detection failed";
+    }
+    await load();
+  }
+
+  async function saveFormProposal() {
+    const nameEl = document.getElementById("ftTemplateName");
+    const name = nameEl ? nameEl.value.trim() : "";
+    if (!name) {
+      state.ftError = "Give the template a name before saving.";
+      await load();
+      return;
+    }
+    try {
+      await global.API.postJson("/api/v1/form-templates", { name, proposal: state.proposal });
+      state.proposal = null;
+      state.ftError = null;
+      if (global.DS && global.DS.toast) global.DS.toast({ type: "success", message: "Form template saved" });
+    } catch (err) {
+      state.ftError = err.message || "Failed to save form template";
+    }
+    await load();
+  }
+
+  async function deleteFormTemplate(id) {
+    try {
+      await global.API.delete(`/api/v1/form-templates/${encodeURIComponent(id)}`);
+      if (global.DS && global.DS.toast) global.DS.toast({ type: "success", message: "Form template deleted" });
+    } catch (err) {
+      state.ftError = err.message || "Failed to delete form template";
+    }
+    await load();
+  }
+
+  async function extractWithTemplate() {
+    const fileInput = document.getElementById("ftExtractFile");
+    const file = fileInput && fileInput.files && fileInput.files[0];
+    const templateId = document.getElementById("ftExtractTemplate").value;
+    state.ftError = null;
+    if (!file || !templateId) {
+      state.ftError = "Choose a document image and a saved template.";
+      await load();
+      return;
+    }
+    const form = new FormData();
+    form.append("file", file);
+    form.append("templateId", templateId);
+    form.append("lang", document.getElementById("ftLang").value);
+    try {
+      state.ftResults = await global.API.postForm("/ocr/form-extract", form);
+    } catch (err) {
+      state.ftError = err.message || "Extraction failed";
+      state.ftResults = null;
+    }
+    await load();
   }
 
   function escapeHtml(s) {

@@ -48,6 +48,17 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `reader` accounts; per-user API keys are translated to same-role
   RBAC env keys in `app.js`, keeping existing authorization
   authoritative. Tests: `tests/auth-users.test.js`, `tests/ui-auth.test.js`.
+- **PaddleOCR-assisted form templates** — PaddleOCR (out-of-process
+  Python helper, `scripts/paddleocr_detect.py`, interpreter via
+  `PADDLE_PYTHON`) detects text boxes on a sample document and
+  proposes named extraction fields (label/value pairs →
+  relative boxes + sample values). `POST /api/v1/form-templates/detect`
+  returns the proposal (HTTP 503 with install hint when PaddleOCR is
+  absent); templates are CRUD at `/api/v1/form-templates` and applied
+  by `POST /ocr/form-extract` (word-to-field assignment by box
+  containment). `GET /api/v1/paddle/status` reports availability.
+  UI: Form Templates (PaddleOCR) panel in Zone Templates.
+  Tests: `tests/paddle-form.test.js`.
 
 ### Fixed
 

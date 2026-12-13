@@ -1,0 +1,5 @@
+# PaddleOCR helper dependencies (scripts/paddleocr_detect.py)
+# Install into the Python the service spawns (PADDLE_PYTHON env var):
+#   python -m pip install -r scripts/requirements-paddle.txt
+paddleocr
+paddlepaddle
