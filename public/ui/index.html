@@ -12,11 +12,44 @@
   </style>
 </head>
 <body>
+  <!-- Inline SVG icon sprite (Feather-style stroke icons, drawn locally).
+       CSP-safe: no external requests. Usage: <svg class="icon"><use href="#i-grid"/></svg> -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1Z"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12.8 2.6 8.5 4.7-8.5 4.7-8.5-4.7 8.5-4.7Z"/><path d="m3.5 12.3 9.3 5.2 9.3-5.2"/><path d="m3.5 17 9.3 5.2 9.3-5.2"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h6"/></symbol>
+    <symbol id="i-flow" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10Z"/><path d="m9 11.5 2 2 4-4.5"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24"><path d="M12.6 2.9 21 11.3a2 2 0 0 1 0 2.8l-7.2 7.2a2 2 0 0 1-2.8 0L2.9 13a2 2 0 0 1-.6-1.4V4a2 2 0 0 1 2-2h7.6a2 2 0 0 1 1.4.6Z"/><circle cx="7.5" cy="7.5" r="1.2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.6 3.9 5.7 3.9 9s-1.4 6.4-3.9 9c-2.5-2.6-3.9-5.7-3.9-9S9.5 5.6 12 3Z"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 21h18"/><path d="M7 21v-8M12 21V5M17 21v-11"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/><circle cx="17.5" cy="9" r="2.8"/><path d="M16 15.2c2.6.3 4.8 2 5.5 4.8"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></symbol>
+    <symbol id="i-user-plus" viewBox="0 0 24 24"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.2 3.3-5 6.5-5 1.6 0 3 .5 4.1 1.4"/><path d="M18 15v6M15 18h6"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4.5"/><path d="m11.2 11.8 9-9"/><path d="m16.5 5.5 2.5 2.5M13.8 8.2l2.2 2.2"/></symbol>
+    <symbol id="i-login" viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.4-3 4"/><circle cx="12" cy="17.5" r="1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  </svg>
   <div class="ds-shell" id="shell">
     <aside class="ds-sidebar" id="sidebar">
       <div class="ds-sidebar-brand">
-        <span class="brand-logo">OCR</span>
-        <span class="brand-name">Enterprise OCR Workspace</span>
+        <span class="brand-logo"><svg class="icon"><use href="#i-scan"/></svg></span>
+        <span class="brand-text">
+          <span class="brand-name">Sowft DocuCore</span>
+          <span class="brand-sub">Enterprise OCR Workspace</span>
+        </span>
       </div>
       <nav class="ds-sidebar-nav" id="nav"></nav>
       <div class="ds-sidebar-footer">
@@ -32,8 +65,8 @@
           <select class="select" id="workspaceSelect" title="Current workspace">
             <option>default</option>
           </select>
-          <button class="btn icon" id="themeToggle" title="Toggle theme">Theme</button>
-          <button class="btn icon" id="helpBtn" title="Help">?</button>
+          <button class="btn icon" id="themeToggle" title="Toggle theme"><svg class="icon"><use href="#i-moon"/></svg></button>
+          <button class="btn icon" id="helpBtn" title="Help"><svg class="icon"><use href="#i-help"/></svg></button>
           <div class="dropdown" id="apiKeyDropdown">
             <button class="btn sm" id="apiKeyBtn" title="Set API key for /api/v1 endpoints">API Key</button>
             <div class="dropdown-menu" id="apiKeyForm">
@@ -47,11 +80,18 @@
               </div>
             </div>
           </div>
-          <div class="dropdown">
-            <div class="btn icon" id="userMenu" title="User profile">U</div>
-            <div class="dropdown-menu">
-              <div class="dropdown-item">admin</div>
-              <div class="dropdown-item">settings</div>
+          <div class="dropdown" id="userDropdown">
+            <button class="user-chip" id="userMenu" title="Account">
+              <span class="avatar" id="userAvatar">?</span>
+              <span class="user-chip-text">
+                <span class="user-chip-name" id="userName">Guest</span>
+                <span class="user-chip-role" id="userRole">not signed in</span>
+              </span>
+              <svg class="icon icon-sm"><use href="#i-chevron"/></svg>
+            </button>
+            <div class="dropdown-menu" id="userMenuDropdown">
+              <div class="dropdown-item" id="userMenuInfo">Not signed in</div>
+              <div class="dropdown-item" id="logoutBtn"><svg class="icon"><use href="#i-logout"/></svg> Sign out</div>
             </div>
           </div>
         </div>
@@ -80,6 +120,7 @@
   <script src="js/screens/analytics.js"></script>
   <script src="js/screens/users-permissions.js"></script>
   <script src="js/screens/administration.js"></script>
+  <script src="js/screens/login.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

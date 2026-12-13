@@ -17,6 +17,28 @@ const { applyPostProcessing, extractEntities } = require("./src/modules/ocr-proc
 const { detectTextZones } = require("./src/modules/ocr-processing/zone-detect");
 const zonesModule = require("./src/modules/ocr-processing/zones");
 const { isBmp, decodeBmpToPng } = require("./src/modules/ocr-processing/bmp");
+const { createUserStore } = require("./src/modules/auth/user-store");
+const userStore = createUserStore();
+
+// Role -> first RBAC_ASSIGNMENTS env key with that exact role. Login
+// sessions carry per-user apiKeys; app.js translates them to one of
+// these keys so the existing API-key/RBAC machinery stays authoritative.
+function roleEnvKeys() {
+  const map = new Map();
+  for (const entry of (process.env.RBAC_ASSIGNMENTS || "").split(",")) {
+    const [key, role] = entry.split("=").map((s) => s && s.trim());
+    if (key && role && !map.has(role)) map.set(role, key);
+  }
+  return map;
+}
+function roleEnvKey(role) {
+  return roleEnvKeys().get(role) || null;
+}
+for (const seed of userStore.listSeedUsers()) {
+  if (!roleEnvKey(seed.role)) {
+    console.warn(`User store: no RBAC_ASSIGNMENTS key for seed role '${seed.role}' (${seed.username}) — its /api/v1 access will be denied until one is configured.`);
+  }
+}
 
 const app = express();
 
@@ -405,7 +427,7 @@ function buildOcrResponse(result, lang, arabicOptions = {}, postOptions = {}, pr
   return response;
 }
 
-const api = { runOcr, extractPdfText, repairPdfXref, getScheduler, buildOcrResponse, preprocessImage, preprocessImageWithInfo, preprocessImageBuffer, applyPostProcessing, extractEntities, detectTextZones, zonesModule };
+const api = { runOcr, extractPdfText, repairPdfXref, getScheduler, buildOcrResponse, preprocessImage, preprocessImageWithInfo, preprocessImageBuffer, applyPostProcessing, extractEntities, detectTextZones, zonesModule, userStore };
 
 // Optional local-dev convenience: when UI_DEV_API_KEY is set, seed this
 // browser's API key (localStorage "sowftApiKey", read by js/api.js) so a
@@ -441,7 +463,7 @@ app.get("/", (req, res) => {
 
 // SPA fallback for deep linking — serve index.html for unknown GET paths
 // that are not API endpoints. Hash-based client routing handles the rest.
-app.get(/^(?!\/api|\/health|\/text|\/ocr|\/legacy-form|\/uploads).*$/, (req, res) => {
+app.get(/^(?!\/api|\/auth|\/health|\/text|\/ocr|\/legacy-form|\/uploads).*$/, (req, res) => {
   const p = path.join(__dirname, "public", "ui", "index.html");
   if (fs.existsSync(p)) {
     res.setHeader("Cache-Control", "no-cache");
@@ -460,7 +482,7 @@ app.get("/api", (req, res) => {
   res.json({
     service: "multilingual-ocr-service",
     status: "running",
-    endpoints: ["/health", "/api/v1/health", "/ocr", "/ocr/batch", "/ocr/zones/detect", "/api/v1/ocr/zone-sets", "/text/arabic/normalize", "/text/arabic/analyze", "/text/french/normalize", "/text/french/analyze"],
+    endpoints: ["/health", "/api/v1/health", "/ocr", "/ocr/batch", "/ocr/zones/detect", "/auth/config", "/auth/login", "/auth/register", "/auth/me", "/auth/logout", "/api/v1/ocr/zone-sets", "/text/arabic/normalize", "/text/arabic/analyze", "/text/french/normalize", "/text/french/analyze"],
     supportedLanguages: VALID_LANGUAGES,
     maxFileSize: `${MAX_FILE_SIZE / 1024 / 1024}MB`,
   });
@@ -977,7 +999,67 @@ if (persistenceManager && isPostgresPersistence) {
   app.use(durabilityMiddleware);
 }
 
+// --- Local user accounts (login/register for the bundled UI) ---
+function bearerToken(req) {
+  const match = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization || "");
+  return match ? match[1] : null;
+}
+function sessionPayload(record) {
+  return {
+    token: userStore.createSession(record),
+    apiKey: record.apiKey,
+    user: userStore.publicUser(record),
+  };
+}
+app.get("/auth/config", (req, res) => {
+  res.json({ enabled: true, registration: true, seedUsers: userStore.listSeedUsers() });
+});
+app.post("/auth/login", textLimiter, (req, res) => {
+  const { username, password } = req.body || {};
+  const record = userStore.authenticate(username, password);
+  if (!record) return res.status(401).json({ error: "Invalid username or password" });
+  res.json(sessionPayload(record));
+});
+app.post("/auth/register", textLimiter, (req, res) => {
+  try {
+    const record = userStore.register(req.body || {});
+    res.status(201).json(sessionPayload(record));
+  } catch (err) {
+    res.status(err.status || 400).json({ error: err.message });
+  }
+});
+app.get("/auth/me", (req, res) => {
+  const record = userStore.getSessionUser(bearerToken(req)) || userStore.findByApiKey(req.headers["x-api-key"]);
+  if (!record) return res.status(401).json({ error: "Not authenticated" });
+  res.json({ user: userStore.publicUser(record), apiAccess: Boolean(roleEnvKey(record.role)) });
+});
+app.post("/auth/logout", (req, res) => {
+  const token = bearerToken(req);
+  if (token) userStore.destroySession(token);
+  res.status(204).end();
+});
+
 // Mount routes (preserve original precedence order).
+// Local-account key translation: a signed-in UI sends the user's own
+// apiKey (sk_...); map it to the RBAC-assigned env key for the user's
+// exact role so existing auth/RBAC stays authoritative. Runs BEFORE the
+// dev shim below (which would otherwise overwrite the unconfigured user
+// key with the dev key); translated keys count as configured there.
+// Unknown keys pass through untouched.
+app.use("/api/v1", (req, res, next) => {
+  if (!req.headers.authorization) {
+    const presented = req.headers["x-api-key"];
+    const record = typeof presented === "string" && presented
+      ? userStore.findByApiKey(presented) || userStore.getSessionUser(presented)
+      : null;
+    if (record) {
+      const envKey = roleEnvKey(record.role);
+      if (envKey) req.headers["x-api-key"] = envKey;
+      req.sessionUser = userStore.publicUser(record);
+    }
+  }
+  next();
+});
 // Dev-only shim (same loopback gate as /js/dev-seed.js): when
 // UI_DEV_API_KEY is set and a loopback browser's request carries no
 // credential, or carries a key that is not configured on this server

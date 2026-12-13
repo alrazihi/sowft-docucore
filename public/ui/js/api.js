@@ -110,8 +110,12 @@
         // Self-heal the loopback dev case: no key in this browser, server
         // answered 401 — fetch the dev seed (loopback-only, see app.js),
         // apply the key, and retry once. No-op against real deployments
-        // (dev-seed is an empty stub there).
-        if (res.status === 401 && !this.apiKey && !options._devKeyRetried) {
+        // (dev-seed is an empty stub there) and never while a user session
+        // is active (the dev key must not silently replace the user's own).
+        const hasSession = (() => {
+          try { return !!localStorage.getItem("sowftSession"); } catch (e) { return false; }
+        })();
+        if (res.status === 401 && !this.apiKey && !hasSession && !options._devKeyRetried) {
           const recovered = await this._recoverDevKey().catch(() => null);
           if (recovered) {
             return this._request(method, url, body, { ...options, _devKeyRetried: true });
@@ -122,7 +126,7 @@
           const errData = await res.json().catch(() => ({}));
           let message = errData.error || method + " " + url + " failed: " + res.status;
           if (res.status === 401 && /authentication required/i.test(message)) {
-            message += " — click API Key in the header (or open Users & Permissions) and enter the server API key for this deployment.";
+            message += " — click API Key in the header (or open Users & Permissions) and enter the server API key for this deployment, or sign in with a user account.";
           }
           throw new APIError(
             message,

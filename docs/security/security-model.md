@@ -15,6 +15,31 @@ Summary of the implemented controls. Policy and private reporting:
   `ALLOW_DEV_AUTH_FALLBACK=true` — never enable it in production.
 - Implementation: `src/security/auth.js`, `src/security/middleware.js`.
 
+### Local user accounts (bundled UI login)
+
+The default entry point also offers username/password accounts for the
+bundled web UI (`POST /auth/login`, `POST /auth/register`,
+`GET /auth/me`, `POST /auth/logout`, `GET /auth/config`;
+`src/modules/auth/user-store.js`):
+
+- Passwords are scrypt-hashed with per-user salts; users persist to
+  `data/users.json` (`USERS_STORE_PATH` overrides; the `data/`
+  directory is git-ignored). Sessions are opaque in-memory tokens
+  (24h expiry, lost on restart).
+- Demo seed accounts are created on first run (disable with
+  `SEED_USERS=false`): `admin` (admin), `reviewer` (reviewer),
+  `viewer` (reader) — passwords are published constants intended for
+  local demos only; change or disable them before any shared hosting.
+  `GET /auth/config` lists the seeds (including demo passwords outside
+  production) so the login screen can offer one-click sign-in.
+- Self-registration always creates a `reader`. Authorization is
+  unchanged: each user owns a generated `sk_...` API key, and `app.js`
+  translates it to the `RBAC_ASSIGNMENTS` env key holding the user's
+  exact role before the API-key/RBAC middleware runs — so a role with
+  no assigned env key gets no `/api/v1` access (access is reported by
+  `GET /auth/me`). Registration/login are rate-limited with the text
+  limiter.
+
 ## Authorisation
 
 Deny-by-default RBAC (`src/security/rbac.js`, `permissions.js`):

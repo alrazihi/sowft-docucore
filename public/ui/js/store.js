@@ -11,6 +11,26 @@
     lastExtractedText: "",
     lastLanguage: null,
     lastConfidence: null,
+    session: null,
+
+    getSession() {
+      if (this.session) return this.session;
+      try {
+        const raw = localStorage.getItem("sowftSession");
+        if (raw) this.session = JSON.parse(raw);
+      } catch (e) { /* storage unavailable (e.g. Node tests) */ }
+      return this.session;
+    },
+    setSession(session) {
+      this.session = session || null;
+      try {
+        if (session) localStorage.setItem("sowftSession", JSON.stringify(session));
+        else localStorage.removeItem("sowftSession");
+      } catch (e) { /* storage unavailable */ }
+    },
+    clearSession() {
+      this.setSession(null);
+    },
 
     setLastFile(file) {
       this.lastFile = file;

@@ -6,23 +6,44 @@
   "use strict";
 
   const NAV = [
-    { id: "overview", label: "Overview" },
-    { id: "inbox", label: "Document Inbox" },
-    { id: "ocr-studio", label: "OCR Studio" },
-    { id: "zone-templates", label: "Zone Templates" },
-    { id: "documents", label: "Documents" },
-    { id: "pipelines", label: "Processing Pipelines" },
-    { id: "verification", label: "Verification Center" },
-    { id: "classification", label: "Classification" },
-    { id: "languages-engines", label: "Languages & Engines" },
-    { id: "analytics", label: "Analytics" },
-    { id: "integrations", label: "Integrations" },
-    { id: "users-permissions", label: "Users & Permissions" },
-    { id: "administration", label: "Administration" },
+    { id: "overview", label: "Overview", icon: "i-grid" },
+    { id: "inbox", label: "Document Inbox", icon: "i-inbox" },
+    { id: "ocr-studio", label: "OCR Studio", icon: "i-scan" },
+    { id: "zone-templates", label: "Zone Templates", icon: "i-layers" },
+    { id: "documents", label: "Documents", icon: "i-file" },
+    { id: "pipelines", label: "Processing Pipelines", icon: "i-flow" },
+    { id: "verification", label: "Verification Center", icon: "i-shield" },
+    { id: "classification", label: "Classification", icon: "i-tag" },
+    { id: "languages-engines", label: "Languages & Engines", icon: "i-globe" },
+    { id: "analytics", label: "Analytics", icon: "i-chart" },
+    { id: "integrations", label: "Integrations", icon: "i-zap" },
+    { id: "users-permissions", label: "Users & Permissions", icon: "i-users" },
+    { id: "administration", label: "Administration", icon: "i-settings" },
   ];
 
   function currentHash() {
     return (location.hash || "#/overview").split("#")[1] || "#/overview";
+  }
+
+  function refreshUserChip() {
+    const avatar = document.getElementById("userAvatar");
+    const nameEl = document.getElementById("userName");
+    const roleEl = document.getElementById("userRole");
+    const info = document.getElementById("userMenuInfo");
+    if (!avatar || !nameEl || !roleEl) return;
+    const session = global.UIStore && global.UIStore.getSession ? global.UIStore.getSession() : null;
+    if (session && session.username) {
+      const label = session.displayName || session.username;
+      avatar.textContent = String(label).trim().charAt(0).toUpperCase() || "?";
+      nameEl.textContent = label;
+      roleEl.textContent = session.role || "";
+      if (info) info.textContent = `${label} · ${session.role || ""}`;
+    } else {
+      avatar.textContent = "?";
+      nameEl.textContent = "Guest";
+      roleEl.textContent = "not signed in";
+      if (info) info.textContent = "Not signed in";
+    }
   }
 
   function route() {
@@ -35,12 +56,23 @@
     const root = document.getElementById("screen-root");
     if (!root) return;
 
+    // Auth guard: signed-out visitors land on the login screen; the
+    // local dev-key bypass (login screen) also passes. Signed-in
+    // users are bounced away from the login screen to Overview.
+    const session = global.UIStore && global.UIStore.getSession ? global.UIStore.getSession() : null;
+    let devBypass = false;
+    try { devBypass = localStorage.getItem("sowftDevBypass") === "1"; } catch (e) { /* ignore */ }
+    if (document.body) document.body.classList.toggle("auth-route", baseId === "login");
+    if (baseId === "login" && session) { location.hash = "#/overview"; return; }
+    if (baseId !== "login" && !session && !devBypass) { location.hash = "#/login"; return; }
+    refreshUserChip();
+
     // Build sidebar nav
     const navEl = document.getElementById("nav");
     if (navEl) {
       navEl.innerHTML = NAV.map((n) => `
         <div class="ds-nav-item ${n.id === baseId ? "active" : ""}" data-nav="${n.id}">
-          <span class="ds-nav-icon">&#9679;</span>
+          <svg class="icon nav-icon" aria-hidden="true"><use href="#${n.icon || "i-grid"}"/></svg>
           <span class="ds-nav-label">${n.label}</span>
         </div>`).join("");
       navEl.querySelectorAll(".ds-nav-item").forEach((el) => {
@@ -69,7 +101,7 @@
           const html = document.documentElement;
           const next = html.getAttribute("data-theme") === "light" ? "dark" : "light";
           html.setAttribute("data-theme", next);
-          themeToggle.textContent = next === "dark" ? "☾" : "☀";
+          themeToggle.innerHTML = `<svg class="icon" aria-hidden="true"><use href="#${next === "dark" ? "i-sun" : "i-moon"}"/></svg>`;
         });
       }
 
@@ -141,6 +173,30 @@
         });
       }
 
+      // Sign out: invalidate the server session, drop the user key and
+      // any dev-key bypass, then land back on the login screen.
+      const logoutBtn = document.getElementById("logoutBtn");
+      if (logoutBtn) {
+        logoutBtn.addEventListener("click", async () => {
+          const session = global.UIStore && global.UIStore.getSession ? global.UIStore.getSession() : null;
+          if (session && session.token) {
+            try {
+              await fetch("/auth/logout", { method: "POST", headers: { Authorization: "Bearer " + session.token } });
+            } catch (e) { /* session may already be gone */ }
+          }
+          if (global.UIStore) global.UIStore.clearSession();
+          if (global.API) global.API.setApiKey("");
+          try {
+            localStorage.removeItem("sowftDevBypass");
+            localStorage.removeItem("sowftApiKey");
+          } catch (e) { /* storage unavailable */ }
+          refreshUserChip();
+          location.hash = "#/login";
+          route();
+        });
+      }
+      refreshUserChip();
+
       // Workspace select
       const ws = document.getElementById("workspaceSelect");
       if (ws) {
@@ -174,6 +230,7 @@
   global.route = route;
 
   global.UI = {
+    refreshUserChip,
     setWorkspace(ws) {
       if (global.DS) global.DS.toast({ type: "info", message: "Workspace set to " + ws + "…", duration: 3000 });
       console.log("Workspace:", ws);

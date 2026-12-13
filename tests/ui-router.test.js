@@ -45,6 +45,10 @@ global.document = {
 // Register the real inbox + unavailable screens, plus fakes for the
 // load-only dispatch and subpath cases. app.js init() runs route() on load.
 global.SCREENS = {};
+// Signed-in session stub so the router auth guard lets routes through
+// (the guard itself has a dedicated test below).
+let stubSession = { username: "test", displayName: "Test", role: "admin" };
+global.UIStore = { getSession: () => stubSession };
 require("../public/ui/js/screens/unavailable.js");
 require("../public/ui/js/screens/inbox.js");
 const calls = { loadOnly: 0, docs: 0 };
@@ -64,6 +68,7 @@ describe("UI hash router", () => {
   beforeEach(() => {
     calls.loadOnly = 0;
     calls.docs = 0;
+    stubSession = { username: "test", displayName: "Test", role: "admin" };
   });
 
   it("#/inbox renders the inbox screen (not the unavailable fallback)", async () => {
@@ -93,6 +98,15 @@ describe("UI hash router", () => {
     await routeTo("#/definitely-not-a-screen");
     assert.match(rootEl.innerHTML, /Feature not available in current backend/);
     assert.match(rootEl.innerHTML, /definitely-not-a-screen/);
+  });
+
+  it("signed-out visitors are redirected to the login screen", async () => {
+    stubSession = null;
+    rootEl.innerHTML = "";
+    global.location.hash = "#/inbox";
+    global.route();
+    assert.strictEqual(global.location.hash, "#/login");
+    assert.strictEqual(rootEl.innerHTML, "", "guard must not render the protected screen");
   });
 
   it("every NAV id resolves to a registered screen (no fallback)", async () => {

@@ -34,6 +34,20 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   join-hyphenated toggle. Defaults are unchanged (historical pipeline
   steps asserted in tests). Tests: `tests/ocr-enhance.test.js`,
   `tests/ui-zones.test.js`.
+- **Modern UI + login/register with seeded accounts** — the bundled UI
+  gets a refreshed theme (gradient sidebar/accents, glass header, pill
+  navigation, layered shadows, enter animations; same class contract)
+  and inline SVG icons throughout (sprite in `index.html`, icon per NAV
+  item, header brand/theme/help/user-chip icons; no external requests,
+  CSP-safe). New **Sign in / Register** screen (`#/login`, route-guarded)
+  backed by local user accounts (`/auth/login`, `/auth/register`,
+  `/auth/me`, `/auth/logout`, `/auth/config`): scrypt-hashed passwords,
+  JSON persistence (`data/users.json`), 24h sessions, and demo seed
+  accounts (`admin`, `reviewer`, `viewer`) with one-click autofill
+  chips (disable with `SEED_USERS=false`). Self-registration creates
+  `reader` accounts; per-user API keys are translated to same-role
+  RBAC env keys in `app.js`, keeping existing authorization
+  authoritative. Tests: `tests/auth-users.test.js`, `tests/ui-auth.test.js`.
 
 ### Fixed
 
