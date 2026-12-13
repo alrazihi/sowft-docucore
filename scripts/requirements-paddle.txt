@@ -1,5 +1,8 @@
 # PaddleOCR helper dependencies (scripts/paddleocr_detect.py)
 # Install into the Python the service spawns (PADDLE_PYTHON env var):
 #   python -m pip install -r scripts/requirements-paddle.txt
+# Note: paddlepaddle 3.3.x on Windows crashes in its oneDNN PIR path;
+# the helper disables MKLDNN (enable_mkldnn=False) to avoid it.
+# Pinning paddlepaddle==3.2.0 (per official PaddleOCR docs) also works.
 paddleocr
 paddlepaddle

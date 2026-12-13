@@ -175,6 +175,35 @@ function isPlannedLabel(item, isNotLastInLine) {
 }
 
 /**
+ * PaddleOCR often returns a whole line ("Name: John Smith") as one
+ * detection. Split leading "Label:" detections into label + value
+ * items (box split proportionally to text length) so the pairing
+ * logic below can treat them as a normal key/value pair.
+ */
+function splitColonDetections(items) {
+  const out = [];
+  for (const item of items) {
+    const m = item.text.match(/^(.{1,40}?[:：])\s+(\S.*)$/);
+    if (!m || m[1].trim().split(/\s+/).length > 5) {
+      out.push(item);
+      continue;
+    }
+    const labelText = m[1].trim();
+    const frac = labelText.length / item.text.length;
+    const labelW = Math.max(1, Math.round(item.width * frac));
+    out.push({ ...item, text: labelText, width: labelW, x1: item.x + labelW });
+    out.push({
+      ...item,
+      text: m[2].trim(),
+      x: item.x + labelW,
+      x1: item.x1,
+      width: Math.max(1, item.width - labelW),
+    });
+  }
+  return out;
+}
+
+/**
  * Propose form fields from PaddleOCR detections.
  * @param {Array<{text, confidence, box:{x,y,width,height}}>} detections px boxes
  * @param {{width:number, height:number}} page
@@ -183,7 +212,7 @@ function isPlannedLabel(item, isNotLastInLine) {
 function buildFormTemplate(detections, page) {
   const W = page.width;
   const H = page.height;
-  const items = (detections || [])
+  const rawItems = (detections || [])
     .filter((d) => d && d.text && d.text.trim() && d.box && d.box.width > 0 && d.box.height > 0)
     .map((d) => ({
       text: d.text.trim(),
@@ -197,6 +226,7 @@ function buildFormTemplate(detections, page) {
     }))
     .sort((a, b) => a.y - b.y || a.x - b.x);
 
+  const items = splitColonDetections(rawItems);
   const lines = groupLines(items);
   const consumed = new Set();
   const rawFields = [];
@@ -369,6 +399,7 @@ module.exports = {
   paddleStatus,
   detectWithPaddle,
   buildFormTemplate,
+  splitColonDetections,
   extractFields,
   templateToZones,
   slugify,

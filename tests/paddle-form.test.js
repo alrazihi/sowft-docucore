@@ -66,6 +66,23 @@ describe("buildFormTemplate (unit)", () => {
     assert.strictEqual(loose.name, "some_free_standing_heading");
   });
 
+  it("splits merged 'Label: value' line detections (real PaddleOCR output shape)", () => {
+    const { fields } = paddle.buildFormTemplate(
+      [
+        det("Name: John Smith", 0, 78, 837, 100),
+        det("Total:", 0, 283, 236, 101),
+        det("42.50", 338, 289, 264, 95),
+      ],
+      PAGE
+    );
+    const name = fields.find((x) => x.name === "name");
+    assert.ok(name, `fields: ${JSON.stringify(fields)}`);
+    assert.strictEqual(name.sampleValue, "John Smith");
+    const total = fields.find((x) => x.name === "total");
+    assert.ok(total, `fields: ${JSON.stringify(fields)}`);
+    assert.strictEqual(total.sampleValue, "42.50");
+  });
+
   it("dedupes field names", () => {
     const { fields } = paddle.buildFormTemplate(
       [

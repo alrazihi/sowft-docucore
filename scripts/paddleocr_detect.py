@@ -21,7 +21,16 @@ Usage:
     python paddleocr_detect.py --status     # import check, prints version
 """
 import json
+import os
 import sys
+
+# paddlepaddle 3.3.x on Windows crashes in its oneDNN PIR converter
+# ("ConvertPirAttribute2RuntimeAttribute not support
+# [pir::ArrayAttribute<pir::DoubleAttribute>]", Paddle#77340 /
+# PaddleOCR#18119) when PaddleOCR enables MKLDNN on CPU. Disable PIR
+# here and MKLDNN in the constructor (see make_ocr).
+os.environ.setdefault("FLAGS_enable_pir_api", "0")
+os.environ.setdefault("FLAGS_use_mkldnn", "0")
 
 
 def log(*args):
@@ -63,15 +72,21 @@ def make_ocr(lang):
     candidates = list(dict.fromkeys(LANG_CANDIDATES.get(lang, [lang]) + ["en"]))
     last_err = None
     for cand in candidates:
-        try:
-            # v2-style kwargs that v3 wraps may reject; try progressively.
+        # v3 uses use_textline_orientation; v2 used use_angle_cls; some
+        # versions reject unknown kwargs with non-TypeError exceptions,
+        # so fall through on any Exception. enable_mkldnn=False avoids
+        # the paddlepaddle 3.3.x Windows oneDNN PIR crash (Paddle#77340).
+        for kwargs in (
+            {"enable_mkldnn": False, "use_textline_orientation": True},
+            {"enable_mkldnn": False},
+            {"enable_mkldnn": False, "use_angle_cls": True},
+            {},
+        ):
             try:
-                return PaddleOCR(lang=cand, use_angle_cls=True, show_log=False)
-            except TypeError:
-                return PaddleOCR(lang=cand)
-        except Exception as err:  # unknown lang etc. -> try next candidate
-            last_err = err
-            log(f"paddleocr init with lang={cand!r} failed: {err}")
+                return PaddleOCR(lang=cand, **kwargs)
+            except Exception as err:
+                last_err = err
+        log(f"paddleocr init with lang={cand!r} failed: {last_err}")
     raise last_err
 
 
@@ -101,19 +116,32 @@ def run_v3(ocr, path):
             if i >= len(polys):
                 break
             poly = polys[i]
-            # rec_boxes are [x0,y0,x1,y1]; rec_polys are 4-point polygons.
-            if len(poly) == 4 and all(not isinstance(c, (list, tuple)) for c in poly):
-                box = [float(poly[0]), float(poly[1]), float(poly[2]), float(poly[3])]
+            # rec_boxes are [x0,y0,x1,y1]; rec_polys are 4-point polygons
+            # (often numpy arrays of shape (4, 2)).
+            poly_list = poly.tolist() if hasattr(poly, "tolist") else poly
+            if len(poly_list) == 4 and all(
+                not isinstance(c, (list, tuple)) for c in poly_list
+            ):
+                box = [float(poly_list[0]), float(poly_list[1]), float(poly_list[2]), float(poly_list[3])]
             else:
-                box = box_from_poly(poly)
+                box = box_from_poly(poly_list)
             conf = float(scores[i]) if i < len(scores) else 0.0
             detections.append({"text": str(text), "confidence": conf, "box": box})
     return detections
 
 
 def run_v2(ocr, path):
-    """Classic PaddleOCR 2.x ocr() -> nested lists of [box, (text, conf)]."""
-    result = ocr.ocr(path, cls=True)
+    """Classic PaddleOCR 2.x ocr() -> nested lists of [box, (text, conf)].
+
+    Newer 3.x ocr() delegates to predict() (dict results, no `cls`
+    kwarg); handle both shapes.
+    """
+    try:
+        result = ocr.ocr(path)
+    except TypeError:
+        result = ocr.ocr(path, cls=True)
+    if result and isinstance(result[0], dict):
+        return run_v3(ocr, path)
     detections = []
     for page in result or []:
         for item in page or []:
@@ -169,7 +197,6 @@ def main(argv):
             detections = run_v2(ocr, path)
     else:
         detections = run_v2(ocr, path)
-
     detections.sort(key=lambda d: (d["box"][1], d["box"][0]))
     print(json.dumps({"width": width, "height": height, "detections": detections}))
     return 0
