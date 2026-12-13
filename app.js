@@ -148,6 +148,18 @@ function validateLanguage(lang) {
   return null;
 }
 
+/**
+ * Parse the optional `psm` form field (Tesseract page segmentation mode,
+ * integer 0-13; 3 = fully automatic, the default). Returns null when
+ * absent, the string "invalid" when malformed, otherwise the integer.
+ */
+function parsePsm(value) {
+  if (value == null || value === "") return null;
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 0 || n > 13) return "invalid";
+  return n;
+}
+
 function checkConfidenceThreshold(confidence, threshold = DEFAULT_CONFIDENCE_THRESHOLD) {
   if (confidence < threshold) {
     return { warning: true, message: `Low OCR confidence: ${confidence}% (threshold: ${threshold}%)` };
@@ -294,6 +306,10 @@ function getScheduler() {
 // Worker-creation failures are not cached, so a later request retries.
 const workerPromises = new Map();
 const workerChains = new Map();
+// Page-segmentation mode last applied per worker language, so requests can
+// select a PSM (tessedit_pageseg_mode) without leaking it into later jobs
+// that did not ask for one (shared cached workers).
+const workerPsm = new Map();
 
 function ensureWorker(lang) {
   if (!workerPromises.has(lang)) {
@@ -316,7 +332,7 @@ function withTimeout(promise, ms) {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
-async function runOcr(buffer, lang = "eng") {
+async function runOcr(buffer, lang = "eng", psm = null) {
   const worker = await ensureWorker(lang);
   // Serialize jobs per worker: a single Tesseract worker handles one
   // recognition at a time. (The v5 scheduler's dequeue picks any idle
@@ -324,7 +340,14 @@ async function runOcr(buffer, lang = "eng") {
   // per-language worker directly; workers stay registered with the
   // scheduler purely for lifecycle/termination.)
   const prev = workerChains.get(lang) || Promise.resolve();
-  const job = prev.catch(() => {}).then(() => worker.recognize(buffer));
+  const job = prev.catch(() => {}).then(async () => {
+    const want = psm == null ? "3" : String(psm);
+    if (workerPsm.get(lang) !== want && typeof worker.setParameters === "function") {
+      await worker.setParameters({ tessedit_pageseg_mode: want });
+      workerPsm.set(lang, want);
+    }
+    return worker.recognize(buffer);
+  });
   workerChains.set(lang, job.catch(() => {}));
   const { data } = await withTimeout(job, OCR_TIMEOUT_MS);
   return data;
@@ -378,6 +401,7 @@ function buildOcrResponse(result, lang, arabicOptions = {}, postOptions = {}, pr
   };
   if (processed.entities) response.entities = processed.entities;
   if (processingInfo) response.preprocessing = processingInfo;
+  if (processingInfo && processingInfo.psm != null) response.psm = processingInfo.psm;
   return response;
 }
 
@@ -494,6 +518,12 @@ app.post("/ocr", uploadLimiter, upload.single("file"), async (req, res) => {
     return res.status(400).json({ error: langError });
   }
 
+  const psm = parsePsm(req.body.psm);
+  if (psm === "invalid") {
+    if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+    return res.status(400).json({ error: `Unsupported psm: ${req.body.psm}. Allowed: integer 0-13 (3 = automatic).` });
+  }
+
   const convertNumerals = req.body.convertNumerals === "true";
   const normalizeHamza = req.body.normalizeHamza === "true";
   const normalizeTaMarbuta = req.body.normalizeTaMarbuta === "true";
@@ -552,10 +582,11 @@ app.post("/ocr", uploadLimiter, upload.single("file"), async (req, res) => {
         const zoneLang = zone.lang || lang;
         const zoneLangError = validateLanguage(zoneLang);
         if (zoneLangError) throw httpError(400, `Zone '${zone.name}': ${zoneLangError}`);
-        const zoneResult = await api.runOcr(pre.buffer, zoneLang);
+        const zoneResult = await api.runOcr(pre.buffer, zoneLang, psm);
         const zoneResponse = api.buildOcrResponse(zoneResult, zoneLang, arabicOptions, postOptions, {
           steps: pre.steps,
           skewAngle: pre.skewAngle,
+          ...(psm != null ? { psm } : {}),
         });
         zoneResults.push({
           name: zone.name,
@@ -580,8 +611,12 @@ app.post("/ocr", uploadLimiter, upload.single("file"), async (req, res) => {
       res.json(full);
     } else {
       const pre = await api.preprocessImageWithInfo(req.file.path, preprocessOptions);
-      const result = await api.runOcr(pre.buffer, lang);
-      res.json(api.buildOcrResponse(result, lang, arabicOptions, postOptions, { steps: pre.steps, skewAngle: pre.skewAngle }));
+      const result = await api.runOcr(pre.buffer, lang, psm);
+      res.json(api.buildOcrResponse(result, lang, arabicOptions, postOptions, {
+        steps: pre.steps,
+        skewAngle: pre.skewAngle,
+        ...(psm != null ? { psm } : {}),
+      }));
     }
   } catch (err) {
     console.error("OCR error:", err.message);
@@ -607,6 +642,14 @@ app.post("/ocr/batch", uploadLimiter, upload.array("files", 10), async (req, res
       if (fs.existsSync(f.path)) fs.unlinkSync(f.path);
     }
     return res.status(400).json({ error: langError });
+  }
+
+  const psm = parsePsm(req.body.psm);
+  if (psm === "invalid") {
+    for (const f of req.files) {
+      if (fs.existsSync(f.path)) fs.unlinkSync(f.path);
+    }
+    return res.status(400).json({ error: `Unsupported psm: ${req.body.psm}. Allowed: integer 0-13 (3 = automatic).` });
   }
 
   const convertNumerals = req.body.convertNumerals === "true";
@@ -672,8 +715,8 @@ app.post("/ocr/batch", uploadLimiter, upload.array("files", 10), async (req, res
         result = { text: pdfText, confidence: 0, words: [] };
       } else {
         const pre = await api.preprocessImageWithInfo(file.path, preprocessOptions);
-        result = await api.runOcr(pre.buffer, lang);
-        processingInfo = { steps: pre.steps, skewAngle: pre.skewAngle };
+        result = await api.runOcr(pre.buffer, lang, psm);
+        processingInfo = { steps: pre.steps, skewAngle: pre.skewAngle, ...(psm != null ? { psm } : {}) };
       }
       const response = api.buildOcrResponse(result, lang, arabicOptions, postOptions, processingInfo);
       if (ext === ".pdf") response.pages = 1;

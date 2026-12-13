@@ -104,7 +104,15 @@
             <div class="label mb-1">Pre-OCR processing (POST /ocr)</div>
             <div class="mb-3">
               <label class="checkbox"><input type="checkbox" id="preDeskew"> deskew (auto)</label><br>
-              <label class="checkbox"><input type="checkbox" id="preThreshold"> threshold (auto/Otsu)</label><br>
+              <div class="mt-1">
+                <label>Threshold
+                  <select id="preThreshold">
+                    <option value="">off</option>
+                    <option value="auto">auto (Otsu)</option>
+                    <option value="adaptive">adaptive (local)</option>
+                  </select>
+                </label>
+              </div>
               <label class="checkbox"><input type="checkbox" id="preInvert"> invert</label><br>
               <label class="checkbox"><input type="checkbox" id="preDenoise"> denoise (median)</label><br>
               <label class="checkbox"><input type="checkbox" id="preTrim"> trim margins</label><br>
@@ -119,11 +127,55 @@
                   </select>
                 </label>
               </div>
+              <div class="mt-1">
+                <label>Contrast
+                  <select id="preContrast">
+                    <option value="1">off</option>
+                    <option value="0.75">0.75</option>
+                    <option value="1.25">1.25</option>
+                    <option value="1.5">1.5</option>
+                    <option value="2">2.0</option>
+                  </select>
+                </label><br>
+                <label>Gamma
+                  <select id="preGamma">
+                    <option value="1">off</option>
+                    <option value="0.5">0.5</option>
+                    <option value="1.5">1.5</option>
+                    <option value="2">2.0</option>
+                  </select>
+                </label><br>
+                <label>Blur
+                  <select id="preBlur">
+                    <option value="0">off</option>
+                    <option value="1">1</option>
+                    <option value="2">2</option>
+                  </select>
+                </label><br>
+                <label>Padding
+                  <select id="prePadding">
+                    <option value="0">0px</option>
+                    <option value="20">20px</option>
+                    <option value="50">50px</option>
+                    <option value="100">100px</option>
+                  </select>
+                </label><br>
+                <label>Segmentation (PSM)
+                  <select id="ocrPsm">
+                    <option value="3">auto (3)</option>
+                    <option value="6">uniform block (6)</option>
+                    <option value="4">single column (4)</option>
+                    <option value="11">sparse text (11)</option>
+                    <option value="7">single line (7)</option>
+                  </select>
+                </label>
+              </div>
             </div>
 
             <div class="label mb-1">Post-OCR processing (POST /ocr)</div>
             <div class="mb-3">
               <label class="checkbox"><input type="checkbox" id="postCollapse"> collapse whitespace</label><br>
+              <label class="checkbox"><input type="checkbox" id="postJoinHyphenated"> join hyphenated lines</label><br>
               <label class="checkbox"><input type="checkbox" id="postEntities"> extract entities</label>
               <div class="mt-1">
                 <label>Min word confidence
@@ -424,14 +476,19 @@
 
   function collectPreprocessOptions() {
     const el = (id) => document.getElementById(id);
+    const thresholdVal = el("preThreshold") ? el("preThreshold").value : "";
     return {
       deskew: !!(el("preDeskew") && el("preDeskew").checked),
-      threshold: el("preThreshold") && el("preThreshold").checked ? "auto" : false,
+      threshold: thresholdVal === "auto" || thresholdVal === "adaptive" ? thresholdVal : false,
       invert: !!(el("preInvert") && el("preInvert").checked),
       denoise: el("preDenoise") && el("preDenoise").checked ? 3 : false,
       trim: !!(el("preTrim") && el("preTrim").checked),
       sharpen: el("preSharpen") ? el("preSharpen").checked : true,
       rotate: el("preRotate") ? parseInt(el("preRotate").value, 10) || 0 : 0,
+      contrast: el("preContrast") ? parseFloat(el("preContrast").value) || 1 : 1,
+      gamma: el("preGamma") ? parseFloat(el("preGamma").value) || 1 : 1,
+      blur: el("preBlur") ? parseFloat(el("preBlur").value) || 0 : 0,
+      padding: el("prePadding") ? parseInt(el("prePadding").value, 10) || 0 : 0,
     };
   }
 
@@ -442,6 +499,7 @@
     if (raw) replacements = JSON.parse(raw);
     return {
       collapseWhitespace: !!(el("postCollapse") && el("postCollapse").checked),
+      joinHyphenated: !!(el("postJoinHyphenated") && el("postJoinHyphenated").checked),
       extractEntities: !!(el("postEntities") && el("postEntities").checked),
       minWordConfidence: el("postMinConf") ? parseFloat(el("postMinConf").value) || 0 : 0,
       replacements,
@@ -506,6 +564,8 @@
       form.append("file", UIStore.getLastFile());
       const langSel = document.getElementById("zoneLang");
       form.append("lang", langSel ? langSel.value : "eng");
+      const psmSel = document.getElementById("ocrPsm");
+      if (psmSel) form.append("psm", psmSel.value);
       form.append("preprocess", JSON.stringify(collectPreprocessOptions()));
       form.append("postprocess", JSON.stringify(postOptions));
       if (state.zones.length) {

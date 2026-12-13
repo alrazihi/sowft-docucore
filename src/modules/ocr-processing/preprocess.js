@@ -5,7 +5,7 @@
  * callers see no behavior change when no options are supplied.
  */
 const sharp = require("sharp");
-const { otsuThreshold, binarize, estimateSkewAngle } = require("./pixel-ops");
+const { otsuThreshold, binarize, adaptiveBinarize, estimateSkewAngle } = require("./pixel-ops");
 const { isBmp, decodeBmpToPng } = require("./bmp");
 
 const DEFAULT_PREPROCESS_OPTIONS = {
@@ -17,6 +17,13 @@ const DEFAULT_PREPROCESS_OPTIONS = {
   denoise: false,
   invert: false,
   threshold: false,
+  adaptiveWindow: 31,
+  adaptiveC: 15,
+  contrast: 1,
+  brightness: 1,
+  gamma: 1,
+  blur: 0,
+  padding: 0,
   deskew: false,
   rotate: 0,
   trim: false,
@@ -37,9 +44,23 @@ function normalizePreprocessOptions(options = {}) {
   if (o.denoise === true) o.denoise = 3;
   if (o.denoise !== false && ![3, 5, 7].includes(o.denoise)) o.denoise = false;
   if (o.threshold === true) o.threshold = "auto";
-  if (o.threshold !== false && o.threshold !== "auto") {
+  if (o.threshold !== false && o.threshold !== "auto" && o.threshold !== "adaptive") {
     o.threshold = typeof o.threshold === "number" ? Math.max(0, Math.min(255, Math.round(o.threshold))) : false;
   }
+  let adaptiveWindow = Math.round(Number(o.adaptiveWindow));
+  if (!(adaptiveWindow >= 5)) adaptiveWindow = DEFAULT_PREPROCESS_OPTIONS.adaptiveWindow;
+  adaptiveWindow = Math.min(adaptiveWindow, 201);
+  if (adaptiveWindow % 2 === 0) adaptiveWindow += 1;
+  o.adaptiveWindow = adaptiveWindow;
+  o.adaptiveC = Number.isFinite(Number(o.adaptiveC))
+    ? Math.max(0, Math.min(255, Math.round(Number(o.adaptiveC))))
+    : DEFAULT_PREPROCESS_OPTIONS.adaptiveC;
+  o.contrast = Number.isFinite(Number(o.contrast)) ? Math.max(0.25, Math.min(4, Number(o.contrast))) : 1;
+  o.brightness = Number.isFinite(Number(o.brightness)) ? Math.max(0.25, Math.min(2.5, Number(o.brightness))) : 1;
+  o.gamma = Number.isFinite(Number(o.gamma)) ? Math.max(0.1, Math.min(3, Number(o.gamma))) : 1;
+  if (o.blur === true) o.blur = 1.5;
+  o.blur = Number.isFinite(Number(o.blur)) ? Math.max(0, Math.min(10, Number(o.blur))) : 0;
+  o.padding = Math.max(0, Math.min(500, Math.round(Number(o.padding)) || 0));
   return o;
 }
 
@@ -105,15 +126,34 @@ async function preprocessImageBuffer(input, options = {}) {
     img = img.negate({ alpha: false });
     steps.push("invert");
   }
+  if (o.brightness !== 1 || o.contrast !== 1) {
+    img = img.modulate({ brightness: o.brightness, contrast: o.contrast });
+    if (o.contrast !== 1) steps.push(`contrast(${o.contrast})`);
+    if (o.brightness !== 1) steps.push(`brightness(${o.brightness})`);
+  }
+  if (o.gamma !== 1) {
+    img = img.gamma(o.gamma);
+    steps.push(`gamma(${o.gamma})`);
+  }
+  if (o.blur > 0) {
+    img = img.blur(o.blur);
+    steps.push(`blur(${o.blur})`);
+  }
   buf = await img.png().toBuffer();
 
   if (o.threshold !== false) {
     try {
       const { data, info } = await sharp(buf).grayscale().raw().toBuffer({ resolveWithObject: true });
-      const t = o.threshold === "auto" ? otsuThreshold(data) : o.threshold;
-      const binary = binarize(data, info.width, info.height, t);
+      let binary;
+      if (o.threshold === "adaptive") {
+        binary = adaptiveBinarize(data, info.width, info.height, { windowSize: o.adaptiveWindow, c: o.adaptiveC });
+        steps.push(`threshold(adaptive${o.adaptiveWindow})`);
+      } else {
+        const t = o.threshold === "auto" ? otsuThreshold(data) : o.threshold;
+        binary = binarize(data, info.width, info.height, t);
+        steps.push(`threshold(${t})`);
+      }
       buf = await sharp(binary, { raw: { width: info.width, height: info.height, channels: 1 } }).png().toBuffer();
-      steps.push(`threshold(${t})`);
     } catch (err) {
       steps.push("threshold(failed)");
     }
@@ -125,6 +165,17 @@ async function preprocessImageBuffer(input, options = {}) {
     steps.push("sharpen");
   }
   buf = await img.png().toBuffer();
+
+  // White margin around the page: Tesseract segments text touching the
+  // image edge poorly, so padding is a cheap accuracy win on tight crops.
+  if (o.padding > 0) {
+    const p = o.padding;
+    buf = await sharp(buf)
+      .extend({ top: p, bottom: p, left: p, right: p, background: "#ffffff" })
+      .png()
+      .toBuffer();
+    steps.push(`padding(${p})`);
+  }
 
   if (o.trim) {
     try {

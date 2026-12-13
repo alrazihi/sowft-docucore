@@ -6,8 +6,10 @@
  * the default entry point apply identical pre-processing. Profile keys:
  * resize {width, withoutEnlargement} (legacy) or width/enlarge, plus
  * grayscale, normalize, sharpen, denoise, invert, threshold
- * ("auto"|number), deskew, rotate, trim. Defaults reproduce the
- * historical pipeline (resize 2000, grayscale, normalize, sharpen).
+ * ("auto"|"adaptive"|number, + adaptiveWindow/adaptiveC), contrast,
+ * brightness, gamma, blur, padding, deskew, rotate, trim. Defaults
+ * reproduce the historical pipeline (resize 2000, grayscale, normalize,
+ * sharpen).
  */
 const sharp = require("sharp");
 const fs = require("fs");
@@ -45,6 +47,13 @@ class ImagePreprocessor {
       denoise: merged.denoise,
       invert: merged.invert,
       threshold: merged.threshold,
+      adaptiveWindow: merged.adaptiveWindow,
+      adaptiveC: merged.adaptiveC,
+      contrast: merged.contrast,
+      brightness: merged.brightness,
+      gamma: merged.gamma,
+      blur: merged.blur,
+      padding: merged.padding,
       deskew: merged.deskew,
       rotate: merged.rotate,
       trim: merged.trim,

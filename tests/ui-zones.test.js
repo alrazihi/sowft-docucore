@@ -22,10 +22,26 @@ describe("OCR Studio zones/pre/post UI", () => {
     }
   });
 
+  it("exposes image-enhancement controls (contrast/gamma/blur/padding/PSM)", () => {
+    for (const id of ["preContrast", "preGamma", "preBlur", "prePadding", "ocrPsm"]) {
+      assert.ok(studio.includes(`id="${id}"`), `missing #${id}`);
+    }
+    assert.ok(studio.includes('"adaptive"'), "threshold select must offer adaptive mode");
+    assert.ok(studio.includes('form.append("psm"'), "PSM select must be sent with the OCR form");
+    assert.ok(studio.includes("contrast:"), "collectPreprocessOptions must send contrast");
+    assert.ok(studio.includes("gamma:"), "collectPreprocessOptions must send gamma");
+    assert.ok(studio.includes("padding:"), "collectPreprocessOptions must send padding");
+  });
+
   it("exposes post-OCR processing controls", () => {
     for (const id of ["postCollapse", "postEntities", "postMinConf", "postReplacements"]) {
       assert.ok(studio.includes(`id="${id}"`), `missing #${id}`);
     }
+  });
+
+  it("exposes the join-hyphenated post-processing control", () => {
+    assert.ok(studio.includes('id="postJoinHyphenated"'), "missing #postJoinHyphenated");
+    assert.ok(studio.includes("joinHyphenated:"), "collectPostprocessOptions must send joinHyphenated");
   });
 
   it("exposes zone detection/setting controls and overlay", () => {

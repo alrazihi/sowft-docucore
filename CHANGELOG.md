@@ -19,6 +19,21 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   sets CRUD at `/api/v1/ocr/zone-sets`, applied via the `zoneSet`
   field. UI: OCR Studio zone overlay/editor and pre/post panels, new
   **Zone Templates** screen. Tests: `tests/ocr-zones-prepost.test.js`.
+- **Image/OCR enhancement tools** — pre-processing gains contrast
+  (0.25–4), brightness (0.25–2.5), gamma (0.1–3), Gaussian blur
+  (sigma 0–10), white-margin padding (0–500px), and local-mean
+  *adaptive* thresholding (`threshold: "adaptive"`, integral-image
+  binarization with `adaptiveWindow`/`adaptiveC`) for uneven lighting;
+  post-processing gains `joinHyphenated` (rejoins words split by a
+  hyphen at a line break); `POST /ocr` and `/ocr/batch` accept a `psm`
+  field (Tesseract page-segmentation mode 0–13, applied per request on
+  the shared workers, echoed in the response). The modular
+  preprocessor passes the new options through from profiles. UI: OCR
+  Studio gains contrast/gamma/blur/padding selects, an
+  auto/adaptive threshold select, a PSM select, and a
+  join-hyphenated toggle. Defaults are unchanged (historical pipeline
+  steps asserted in tests). Tests: `tests/ocr-enhance.test.js`,
+  `tests/ui-zones.test.js`.
 
 ### Fixed
 

@@ -40,6 +40,51 @@ function binarize(gray, width, height, threshold) {
   return out;
 }
 
+/**
+ * Adaptive (local-mean) binarization via an integral image: a pixel is
+ * ink when it is darker than the mean of its windowSize×windowSize
+ * neighborhood minus c. Handles uneven lighting/shadows that defeat a
+ * single global threshold. Output convention matches binarize().
+ */
+function adaptiveBinarize(gray, width, height, { windowSize = 31, c = 15 } = {}) {
+  const out = new Uint8Array(width * height);
+  if (!width || !height) return out;
+  let win = Math.round(Number(windowSize));
+  if (!(win >= 3)) win = 31;
+  if (win % 2 === 0) win += 1;
+  const cc = Math.max(0, Number(c) || 0);
+  const integral = new Float64Array((width + 1) * (height + 1));
+  for (let y = 0; y < height; y++) {
+    let rowSum = 0;
+    const base = y * width;
+    const iBase = (y + 1) * (width + 1);
+    const iPrev = y * (width + 1);
+    for (let x = 0; x < width; x++) {
+      rowSum += gray[base + x];
+      integral[iBase + x + 1] = integral[iPrev + x + 1] + rowSum;
+    }
+  }
+  const half = Math.floor(win / 2);
+  const stride = width + 1;
+  for (let y = 0; y < height; y++) {
+    const y0 = Math.max(0, y - half);
+    const y1 = Math.min(height - 1, y + half);
+    const base = y * width;
+    for (let x = 0; x < width; x++) {
+      const x0 = Math.max(0, x - half);
+      const x1 = Math.min(width - 1, x + half);
+      const sum =
+        integral[(y1 + 1) * stride + x1 + 1] -
+        integral[y0 * stride + x1 + 1] -
+        integral[(y1 + 1) * stride + x0] +
+        integral[y0 * stride + x0];
+      const mean = sum / ((x1 - x0 + 1) * (y1 - y0 + 1));
+      out[base + x] = gray[base + x] < mean - cc ? 0 : 255;
+    }
+  }
+  return out;
+}
+
 /** Ink mask (1/0) from grayscale using an explicit or Otsu threshold. */
 function inkMask(gray, width, height, threshold) {
   const t = threshold == null ? otsuThreshold(gray) : threshold;
@@ -141,6 +186,7 @@ function estimateSkewAngle(gray, width, height, { maxAngle = 12, threshold = nul
 module.exports = {
   otsuThreshold,
   binarize,
+  adaptiveBinarize,
   inkMask,
   rowProjection,
   columnProjection,

@@ -43,6 +43,11 @@ function collapseWhitespace(text) {
     .trim();
 }
 
+/** Rejoin words hyphenated across a line break ("exam-\nple" → "example"). */
+function joinHyphenatedLines(text) {
+  return String(text || "").replace(/(\p{L})-[ \t]*\n[ \t]*(\p{L})/gu, "$1$2");
+}
+
 function applyReplacements(text, rules) {
   let out = String(text || "");
   if (!Array.isArray(rules)) return out;
@@ -60,7 +65,7 @@ function applyReplacements(text, rules) {
 
 /**
  * @param {{text: string, words?: Array<{text: string, confidence: number}>}} result
- * @param {object} options { minWordConfidence, replacements, collapseWhitespace, extractEntities }
+ * @param {object} options { minWordConfidence, replacements, collapseWhitespace, joinHyphenated, extractEntities }
  * @returns {{text: string, words: array|undefined, entities: object|undefined}}
  */
 function applyPostProcessing(result, options = {}) {
@@ -73,6 +78,7 @@ function applyPostProcessing(result, options = {}) {
     words = words.filter((w) => w && typeof w.text === "string" && (w.confidence == null || w.confidence >= minConf));
     text = words.map((w) => w.text).join(" ");
   }
+  if (opts.joinHyphenated) text = joinHyphenatedLines(text);
   if (opts.replacements) text = applyReplacements(text, opts.replacements);
   if (opts.collapseWhitespace) text = collapseWhitespace(text);
 
@@ -83,4 +89,4 @@ function applyPostProcessing(result, options = {}) {
   };
 }
 
-module.exports = { extractEntities, collapseWhitespace, applyReplacements, applyPostProcessing };
+module.exports = { extractEntities, collapseWhitespace, joinHyphenatedLines, applyReplacements, applyPostProcessing };

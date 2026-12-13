@@ -87,18 +87,32 @@ separately.
 (`src/modules/ocr-processing/`):
 
 - **`preprocess`** — `{ width, enlarge, grayscale, normalize, sharpen,
-  denoise (3|5|7 median), invert, threshold ("auto"|0-255),
-  deskew (bool), rotate (degrees), trim }`. Defaults reproduce the
-  historical pipeline above. Deskew estimates the correction angle by
-  maximizing row-projection variance; thresholding uses Otsu when
-  `"auto"`. The response carries `preprocessing: { steps, skewAngle }`.
+  denoise (3|5|7 median), invert, threshold ("auto"|"adaptive"|0-255),
+  adaptiveWindow (odd, default 31), adaptiveC (default 15), contrast
+  (0.25-4), brightness (0.25-2.5), gamma (0.1-3), blur (sigma 0-10),
+  padding (white margin px, 0-500), deskew (bool), rotate (degrees),
+  trim }`. Defaults reproduce the historical pipeline above. Deskew
+  estimates the correction angle by maximizing row-projection variance;
+  thresholding uses Otsu when `"auto"`, or local-mean adaptive
+  binarization (integral image) when `"adaptive"` — the latter handles
+  uneven lighting/shadows. Contrast/brightness/gamma/blur and white
+  padding (Tesseract segments edge-touching text poorly) are applied in
+  the Sharp chain. The response carries
+  `preprocessing: { steps, skewAngle }` naming every applied step.
 - **`postprocess`** — `{ minWordConfidence (0-100), replacements
   ([{pattern, replacement, flags}]), collapseWhitespace,
+  joinHyphenated (rejoin words split by a hyphen at a line break),
   extractEntities }`. Applied to the OCR result before the Arabic
   pipeline; `extractEntities` adds emails/URLs/phones/dates/amounts/
   percentages/numbers extracted from the final text. Invalid JSON in
   either field → HTTP 400. PDF uploads honour `postprocess` only
   (pre-processing needs raster pixels).
+- **`psm`** (form field, integer 0–13) — Tesseract page-segmentation
+  mode (`tessedit_pageseg_mode`) applied to the shared per-language
+  worker for that request only (`3` = fully automatic, the default when
+  absent; e.g. `6` uniform block, `11` sparse text, `7` single line).
+  Echoed as `psm` in the response when supplied; out-of-range → HTTP 400.
+  Works on `/ocr`, `/ocr/batch`, and per-zone OCR.
 
 ## Zones
 
