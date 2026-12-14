@@ -86,6 +86,20 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Header crowding / API Key letter-stacking** — in narrow panes the
+  header "API Key" button wrapped one letter per line and the user chip
+  overflowed the top bar by ~50px (the workspace `<select>` inherited
+  `width: 100%` from the shared input rule, expanding past its flex
+  base size). Header text controls are now pinned single-line
+  (`#apiKeyBtn` nowrap/flex-shrink 0, `#workspaceSelect` width auto),
+  the search field absorbs shrinking (`min-width: 0`), the
+  header-right group sizes to content, workspace select hides at
+  ≤560px, and `.btn.icon` buttons get a real 34px box instead of the
+  18px SVG `.icon` size. Long endpoint lists and commands wrap inside
+  cards (`code`/card text `overflow-wrap: anywhere`, `pre` scrolls).
+  Verified with headless-Edge CDP probes at 1400/1024/768/560/420/360px:
+  no document overflow, button stays one line, endpoints wrap.
+  Tests: `tests/ui-responsive.test.js`.
 - **Sidebar collapsed by default** — the shell now starts in the
   64px icon rail (nav labels hidden, hover tooltips via `title`) for
   more workspace; the header chevron toggle expands it to 252px and

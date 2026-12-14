@@ -102,6 +102,11 @@ a:hover { text-decoration: underline; }
 ::selection { background: var(--accent-soft); }
 :focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .mono { font-family: var(--font-mono); }
+/* Long unspaced strings (endpoint paths, pip commands) must wrap inside
+   their container instead of forcing horizontal overflow. */
+code { overflow-wrap: anywhere; }
+pre { max-width: 100%; overflow-x: auto; }
+.card-body p, .card-body li { overflow-wrap: anywhere; }
 [dir="rtl"] { text-align: right; }
 .text-2 { color: var(--text-2); }
 .text-3 { color: var(--text-3); }
@@ -192,8 +197,17 @@ a:hover { text-decoration: underline; }
   display: flex; align-items: center; gap: 12px;
   padding: 0 18px; position: sticky; top: 0; z-index: 40;
 }
-.ds-header-search { flex: 1; max-width: 420px; }
-.ds-header-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.ds-header-search { flex: 1; max-width: 420px; min-width: 0; }
+.ds-header-right { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; min-width: 0; width: max-content; max-width: 100%; }
+/* Header controls never wrap: the .btn rule allows wrapping
+   (for OCR Studio button rows), so pin the text-bearing header items
+   explicitly — otherwise #apiKeyBtn collapses to one letter per line
+   in narrow panes. The search field (flex: 1, min-width: 0) absorbs
+   shrinking instead. */
+#apiKeyBtn { white-space: nowrap; flex-shrink: 0; }
+#workspaceSelect { width: auto; flex-shrink: 0; max-width: 140px; }
+.user-chip { flex-shrink: 0; white-space: nowrap; }
+.user-chip-name, .user-chip-role { white-space: nowrap; }
 .ds-content { padding: 22px; flex: 1; }
 .ds-content-inner { max-width: 1400px; margin: 0 auto; }
 @keyframes ds-fadeUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
@@ -240,7 +254,7 @@ a:hover { text-decoration: underline; }
 .btn.sm { padding: 4px 10px; font-size: 12px; }
 .btn.lg { padding: 11px 20px; font-size: 14px; border-radius: var(--radius-md); }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
-.btn.icon { padding: 7px; border-radius: var(--radius-sm); }
+.btn.icon { padding: 7px; border-radius: var(--radius-sm); width: 34px; height: 34px; flex: none; }
 
 /* ---------- Inputs ---------- */
 .input, .select, .textarea {
@@ -460,7 +474,12 @@ body.auth-route .ds-content { padding: 0; }
 }
 @media (max-width: 560px) {
   .ds-content { padding: 12px; }
+  .ds-header { gap: 8px; padding: 0 10px; }
   .ds-header-search { display: none; }
+  /* Single-option workspace select yields to the icon/user controls so
+     the header row fits ~360px without squeezing #apiKeyBtn. */
+  #workspaceSelect { display: none; }
+  #apiKeyBtn { padding: 6px 9px; font-size: 12px; }
   .user-chip-text { display: none; }
   .auth-card { padding: 24px 20px 18px; }
   .grid.cols-3, .grid.cols-4 { grid-template-columns: 1fr; }

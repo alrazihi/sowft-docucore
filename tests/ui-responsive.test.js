@@ -52,6 +52,32 @@ describe("responsive UI rules", () => {
     assert.match(css, /\.card select,\s*\.card textarea\s*\{[^}]*max-width:\s*100%/);
   });
 
+  it("header API Key button never letter-stacks in narrow panes", () => {
+    // The global .btn rule wraps (for OCR Studio rows); the header pins
+    // its text-bearing controls to one line and lets the search field
+    // (flex: 1, min-width: 0) absorb shrinking instead.
+    assert.match(css, /#apiKeyBtn\s*\{[^}]*white-space:\s*nowrap/);
+    assert.match(css, /#apiKeyBtn\s*\{[^}]*flex-shrink:\s*0/);
+    assert.match(css, /\.ds-header-search\s*\{[^}]*min-width:\s*0/);
+    assert.match(css, /\.ds-header-right\s*\{[^}]*width:\s*max-content/);
+    // width:100% from the shared input rule would expand the select past
+    // its flex base size and push the user chip out of the header.
+    assert.match(css, /#workspaceSelect\s*\{[^}]*width:\s*auto/);
+    // .btn.icon buttons must not inherit the 18px SVG .icon size.
+    assert.match(css, /\.btn\.icon\s*\{[^}]*width:\s*34px/);
+  });
+
+  it("long endpoint/command strings wrap inside cards", () => {
+    assert.match(css, /code\s*\{[^}]*overflow-wrap:\s*anywhere/);
+    assert.match(css, /\.card-body p,\s*\.card-body li\s*\{[^}]*overflow-wrap:\s*anywhere/);
+    assert.match(css, /pre\s*\{[^}]*overflow-x:\s*auto/);
+  });
+
+  it("narrow screens drop the workspace select from the header row", () => {
+    const narrow = css.slice(css.indexOf("@media (max-width: 560px)"));
+    assert.match(narrow, /#workspaceSelect\s*\{[^}]*display:\s*none/);
+  });
+
   it("sidebar is collapsed by default with a persisted toggle", () => {
     const read = (rel) => fs.readFileSync(path.join(__dirname, "..", rel), "utf8");
     const appJs = read("public/ui/js/app.js");
