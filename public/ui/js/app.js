@@ -126,13 +126,28 @@
       }
       applySidebarPref();
 
+      // Theme: saved preference wins; otherwise follow the OS
+      // color-scheme for the first visit. Toggle persists the choice.
+      try {
+        const savedTheme = localStorage.getItem("sowftTheme");
+        if (savedTheme === "light" || savedTheme === "dark") {
+          document.documentElement.setAttribute("data-theme", savedTheme);
+        } else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+          document.documentElement.setAttribute("data-theme", "dark");
+        }
+      } catch (e) { /* storage/media unavailable */ }
+
       // Theme toggle
       const themeToggle = document.getElementById("themeToggle");
       if (themeToggle) {
+        if (document.documentElement.getAttribute("data-theme") === "dark") {
+          themeToggle.innerHTML = `<svg class="icon" aria-hidden="true"><use href="#i-sun"/></svg>`;
+        }
         themeToggle.addEventListener("click", () => {
           const html = document.documentElement;
           const next = html.getAttribute("data-theme") === "light" ? "dark" : "light";
           html.setAttribute("data-theme", next);
+          try { localStorage.setItem("sowftTheme", next); } catch (e) { /* storage unavailable */ }
           themeToggle.innerHTML = `<svg class="icon" aria-hidden="true"><use href="#${next === "dark" ? "i-sun" : "i-moon"}"/></svg>`;
         });
       }
@@ -150,7 +165,7 @@
               "<li><strong>OCR Studio</strong> — View results, analyze text</li>" +
               "<li><strong>Classification, Analytics, Languages &amp; Engines, Users &amp; Permissions, Administration</strong> — live backend data</li>" +
               "<li>Use the <strong>API Key</strong> button (header) or <strong>Users &amp; Permissions</strong> to set your key — Documents, Verification and Analytics need it.</li></ul>" +
-              "<p>Theme: toggle via ☾/☀ button. Global search filters navigation.</p>"
+              "<p>Theme: toggle via ☾/☀ button (your choice is remembered; first visit follows your OS theme). Global search filters navigation. Shortcuts: <strong>Ctrl/Cmd+K</strong> command palette, <strong>/</strong> search, <strong>?</strong> this help, <strong>t</strong> theme.</p>"
           });
         });
       }
@@ -247,6 +262,49 @@
             el.style.display = label.toLowerCase().includes(q) ? "" : "none";
           });
         });
+      }
+
+      // Command palette (Ctrl/Cmd+K): jump to any screen.
+      const openPalette = () => {
+        if (!global.DS || !global.DS.modal) return;
+        const body = `<div class="flex gap-2" style="flex-wrap:wrap">` +
+          NAV.map((n) => `<button type="button" class="btn sm" data-palette-route="#/${n.id}">${String(n.label).replace(/&/g, "&amp;")}</button>`).join("") +
+          `</div><p class="small text-muted mt-2">Shortcuts: Ctrl/Cmd+K palette · / search · ? help · t theme</p>`;
+        global.DS.modal({ title: "Go to screen (command palette)", body });
+      };
+      document.addEventListener("click", (e) => {
+        const b = e.target && e.target.closest ? e.target.closest("[data-palette-route]") : null;
+        if (!b) return;
+        location.hash = b.getAttribute("data-palette-route");
+        const overlay = b.closest(".overlay");
+        if (overlay) overlay.remove();
+      });
+
+      // Keyboard shortcuts (ignored while typing in a form field).
+      document.addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "K")) {
+          e.preventDefault();
+          openPalette();
+          return;
+        }
+        const t = e.target;
+        if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+        if (e.key === "/") {
+          e.preventDefault();
+          const s = document.getElementById("globalSearch");
+          if (s) s.focus();
+        } else if (e.key === "?") {
+          const h = document.getElementById("helpBtn");
+          if (h) h.click();
+        } else if (e.key === "t" || e.key === "T") {
+          const th = document.getElementById("themeToggle");
+          if (th) th.click();
+        }
+      });
+
+      // PWA: cache the UI shell (network-first) for repeat visits.
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("/sw.js").catch(() => { /* SW unavailable */ });
       }
 
       window.addEventListener("hashchange", route);

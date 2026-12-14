@@ -53,7 +53,19 @@ Implemented today:
   [Mobile camera scanning](docs/architecture/ui-api-mapping.md#36-mobile-camera-scanning-mobile-scanjs)
   and [Using the UI from a phone](docs/development/setup.md#using-the-ui-from-a-phone).
 - **Text extraction** — OCR text with confidence and word counts;
-  PDF page text.
+  PDF page text; `txt`/`tsv` output formats and `Idempotency-Key`
+  replay on `POST /ocr`; plain-text language detection (Arabic /
+  French / English / mixed) at `POST /text/detect-language`.
+- **Operations** — Prometheus metrics (`/api/v1/metrics/prometheus`),
+  per-route usage (`/api/v1/usage`), `/health/live`, `/health/ready`
+  and `/version` probes, request-id tracing, session inventory, and
+  fail-fast production secret validation; the bundled UI is an
+  installable PWA (manifest + offline shell cache) with a Ctrl/Cmd+K
+  command palette and keyboard shortcuts.
+- **Template portability** — form templates and zone sets export and
+  import (`…/export`, `…/import`) for moving configurations between
+  instances; predefined Algerian templates are excluded unless
+  requested explicitly.
 - **Structured field handling** — documents carry metadata, tags and
   `docType` categorization; corrections target named fields
   (e.g. `field_total`) with original-vs-corrected values preserved.

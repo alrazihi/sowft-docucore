@@ -4,6 +4,7 @@
  * @module modules/document-repository/http-adapter
  */
 const express = require("express");
+const crypto = require("crypto");
 const {
   createSharedAuthMiddleware,
   rbacMiddleware,
@@ -174,7 +175,7 @@ router.post("/documents", ...writeGuard, async (req, res) => {
       tenant = await repository.createTenant({ id: tenantId, name: "Default" });
       console.log(`Auto-created tenant ${tenantId}`);
     }
-    const { title, parentId, folderId, docType, metadata, extractedText, createdBy } = req.body || {};
+    const { title, parentId, folderId, docType, metadata, extractedText, createdBy, content } = req.body || {};
 
     const doc = await repository.registerDocument({
       tenantId,
@@ -185,12 +186,43 @@ router.post("/documents", ...writeGuard, async (req, res) => {
       metadata: metadata || {},
       extractedText,
       createdBy,
+      content: content || null,
     });
 
     res.status(201).json({ document: formatDocument(doc) });
   } catch (err) {
     console.error("Register document error:", err.message);
     res.status(500).json({ error: "Failed to register document", details: err.message });
+  }
+});
+
+/**
+ * POST /api/v1/documents/bulk-delete
+ * Soft-delete many documents in one call (legal-held docs are skipped).
+ * Body: { ids: string[] } (1..100). Registered before /documents/:id
+ * routes so the literal segment is never treated as an id.
+ */
+router.post("/documents/bulk-delete", ...deleteGuard, async (req, res) => {
+  try {
+    const ids = req.body && req.body.ids;
+    if (!Array.isArray(ids) || ids.length === 0 || ids.length > 100 || ids.some((i) => typeof i !== "string" || !i)) {
+      return res.status(400).json({ error: "ids must be a non-empty array of up to 100 strings" });
+    }
+    const tenantId = req.tenantId;
+    const deleted = [];
+    const notFound = [];
+    const skippedLegalHold = [];
+    for (const id of ids) {
+      const doc = repository.getDocument(tenantId, id);
+      if (!doc) { notFound.push(id); continue; }
+      if (doc.legalHold) { skippedLegalHold.push(id); continue; }
+      await repository.delete(tenantId, id, req.user?.sub || req.authSource);
+      deleted.push(id);
+    }
+    res.json({ success: true, deleted, notFound, skippedLegalHold });
+  } catch (err) {
+    console.error("Bulk delete error:", err.message);
+    res.status(500).json({ error: "Bulk delete failed", details: err.message });
   }
 });
 
@@ -262,6 +294,31 @@ router.get("/documents/:id/content", ...downloadGuard, async (req, res) => {
   } catch (err) {
     console.error("Get document content error:", err.message);
     res.status(500).json({ error: "Failed to get document content", details: err.message });
+  }
+});
+
+/**
+ * GET /api/v1/documents/:id/checksum
+ * SHA-256 integrity checksum of the stored original content.
+ */
+router.get("/documents/:id/checksum", ...downloadGuard, async (req, res) => {
+  try {
+    const doc = repository.getDocument(req.tenantId, req.params.id);
+    if (!doc) return res.status(404).json({ error: "Document not found" });
+    if (!doc.content) return res.status(404).json({ error: "No content stored" });
+    const raw = typeof doc.content === "string" && doc.content.startsWith("data:")
+      ? doc.content.split(",")[1] || ""
+      : String(doc.content);
+    const buffer = Buffer.from(raw, "base64");
+    res.json({
+      id: doc.id,
+      algo: "sha256",
+      sha256: crypto.createHash("sha256").update(buffer).digest("hex"),
+      size: buffer.length,
+    });
+  } catch (err) {
+    console.error("Get document checksum error:", err.message);
+    res.status(500).json({ error: "Failed to compute checksum", details: err.message });
   }
 });
 

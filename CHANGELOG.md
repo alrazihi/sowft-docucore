@@ -8,6 +8,36 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Enterprise operations batch (20 features)** — observability,
+  integrity and deployment hardening across the default entry point:
+  Prometheus text exposition at `GET /api/v1/metrics/prometheus`
+  (`sowft_ocr_*` counters/gauges from `metrics.js`); per-route HTTP
+  usage counters at `GET /api/v1/usage` (generated ids collapse to
+  `:id`, top routes + error rate); `GET /health/live`,
+  `GET /health/ready` (503 `draining` during shutdown) and
+  `GET /version` (package version, git SHA, Node version, uptime)
+  probes; `X-Request-Id` tracing (well-formed inbound ids echoed,
+  otherwise minted); production secret validation that refuses to
+  start with missing/placeholder `API_KEYS`/`OAUTH_SECRET` or a set
+  `UI_DEV_API_KEY` (`validateProductionSecrets` in `app.js`, wired at
+  listen time only); session inventory (`GET /auth/sessions` lists
+  8-char token prefixes only, `DELETE /auth/sessions/:prefix`
+  revokes) and `passwordPolicy` in `GET /auth/config`; `POST /ocr`
+  output formats `txt`/`tsv` (Tesseract-style TSV with word boxes)
+  plus `Idempotency-Key` replay (10-min TTL, SHA-256 file hash in the
+  cache key, `Idempotency-Replayed: true` on hits);
+  `POST /text/detect-language` (Arabic/French/English/mixed from
+  script shares and stopwords, with direction); document
+  `POST /api/v1/documents/bulk-delete` (≤100 ids, legal-held docs
+  skipped) and `GET /api/v1/documents/:id/checksum` (SHA-256 of the
+  stored original); form-template and zone-set export/import
+  (`GET …/export`, `POST …/import`, ≤100 items, duplicates skipped,
+  client-supplied `predefined` never honoured). UI: command palette
+  (Ctrl/Cmd+K), keyboard shortcuts (`/` search, `?` help, `t`
+  theme), first-visit OS colour-scheme theme with a persisted manual
+  choice, and a PWA shell (web app manifest, SVG icon, network-first
+  service worker caching only static UI assets). Tests:
+  `tests/enterprise-features.test.js` (29 tests).
 - **OCR zones, pre-processing and post-processing** (`src/modules/ocr-processing/`):
   per-request `preprocess` options (deskew, rotate, Otsu/manual
   threshold, invert, median denoise, trim, resize/upscale) and
@@ -112,6 +142,16 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Verified with headless-Edge CDP probes at 1400/1024/768/560/420/360px:
   no document overflow, button stays one line, endpoints wrap.
   Tests: `tests/ui-responsive.test.js`.
+- **`/version` swallowed by the SPA fallback** — the deep-link
+  fallback regex excluded `/health` but not `/version`, so the new
+  build-info probe returned `index.html`. `/version` is now excluded
+  like the other machine-readable probes.
+- **Document creation dropped the `content` field** — `POST
+  /api/v1/documents` destructured the payload without `content`, so
+  stored originals were always `null` and the content/checksum
+  endpoints could never serve them. The field is now passed through
+  to `registerDocument` (still excluded from list/detail payloads by
+  `formatDocument`).
 - **Sidebar collapsed by default** — the shell now starts in the
   64px icon rail (nav labels hidden, hover tooltips via `title`) for
   more workspace; the header chevron toggle expands it to 252px and

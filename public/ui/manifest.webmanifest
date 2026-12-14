@@ -1,0 +1,20 @@
+{
+  "name": "Sowft DocuCore — Enterprise Workspace",
+  "short_name": "DocuCore",
+  "description": "Multilingual OCR workspace (English, Arabic, French) with document scanning.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#2563eb",
+  "background_color": "#0b1220",
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

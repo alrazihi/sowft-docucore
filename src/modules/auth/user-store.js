@@ -194,6 +194,40 @@ function createUserStore(filePath) {
     sessions.delete(token);
   }
 
+  /**
+   * Session inventory for one user (never exposes full tokens):
+   * 8-char prefixes, expiry, and whether the prefix is the caller's
+   * current token. Expired sessions are pruned lazily.
+   */
+  function listSessionsForUser(userId, currentToken) {
+    const now = Date.now();
+    const out = [];
+    for (const [token, session] of sessions) {
+      if (session.expiresAt < now) { sessions.delete(token); continue; }
+      if (session.userId !== userId) continue;
+      out.push({
+        tokenPrefix: token.slice(0, 8),
+        current: token === currentToken,
+        expiresAt: new Date(session.expiresAt).toISOString(),
+      });
+    }
+    out.sort((a, b) => String(a.expiresAt).localeCompare(String(b.expiresAt)));
+    return out;
+  }
+
+  /** Revoke every session of `userId` whose token starts with `prefix`. */
+  function revokeSessionsByPrefix(userId, prefix) {
+    if (!prefix || typeof prefix !== "string") return 0;
+    let revoked = 0;
+    for (const [token, session] of sessions) {
+      if (session.userId === userId && token.startsWith(prefix)) {
+        sessions.delete(token);
+        revoked += 1;
+      }
+    }
+    return revoked;
+  }
+
   return {
     storePath,
     register,
@@ -204,6 +238,8 @@ function createUserStore(filePath) {
     createSession,
     getSessionUser,
     destroySession,
+    listSessionsForUser,
+    revokeSessionsByPrefix,
     publicUser,
     count: () => users.size,
   };

@@ -1,4 +1,5 @@
 ﻿const express = require("express");
+const crypto = require("crypto");
 const cors = require("cors");
 const helmet = require("helmet");
 const morgan = require("morgan");
@@ -11,7 +12,7 @@ const sharp = require("sharp");
 require("dotenv").config();
 
 const { processArabicPipeline, tokenizeArabicText, containsArabic, detectTextDirection } = require("./src/arabicPipeline");
-const { processFrenchPipeline } = require("./src/frenchPipeline");
+const { processFrenchPipeline, containsFrench } = require("./src/frenchPipeline");
 const { preprocessImageBuffer } = require("./src/modules/ocr-processing/preprocess");
 const { applyPostProcessing, extractEntities } = require("./src/modules/ocr-processing/postprocess");
 const { detectTextZones } = require("./src/modules/ocr-processing/zone-detect");
@@ -20,8 +21,26 @@ const paddleModule = require("./src/modules/ocr-processing/paddle");
 const formTemplatesModule = require("./src/modules/ocr-processing/form-templates");
 const algerianTemplatesModule = require("./src/modules/ocr-processing/algerian-templates");
 algerianTemplatesModule.seedPredefinedTemplates({ formTemplatesModule, zonesModule });
-const { createOcrMetrics } = require("./src/modules/ocr-processing/metrics");
+const { createOcrMetrics, createRequestUsage } = require("./src/modules/ocr-processing/metrics");
 const ocrMetrics = createOcrMetrics();
+const requestUsage = createRequestUsage();
+let serverShuttingDown = false;
+
+/**
+ * Fail-fast production secret check (pure; returns problem strings).
+ * Wired at listen time only — importing the app (tests) never exits.
+ */
+function validateProductionSecrets(env = process.env) {
+  const problems = [];
+  const keys = String(env.API_KEYS || "").split(",").map((k) => k.trim()).filter(Boolean);
+  if (!keys.length) problems.push("API_KEYS is not set");
+  if (keys.some((k) => /change-me/i.test(k))) problems.push("API_KEYS contains a placeholder value (change-me…)");
+  const secret = String(env.OAUTH_SECRET || "");
+  if (!secret) problems.push("OAUTH_SECRET is not set");
+  else if (/change-me/i.test(secret) || secret.length < 16) problems.push("OAUTH_SECRET is a placeholder or shorter than 16 characters");
+  if (env.UI_DEV_API_KEY) problems.push("UI_DEV_API_KEY is set (loopback dev-key shim must stay off in production)");
+  return problems;
+}
 const busyLangs = new Set();
 const { isBmp, decodeBmpToPng } = require("./src/modules/ocr-processing/bmp");
 const { createUserStore } = require("./src/modules/auth/user-store");
@@ -104,6 +123,24 @@ app.use(helmet({
 app.use(cors(corsOptions));
 app.use(morgan("combined"));
 app.use(express.json({ limit: "10mb" }));
+
+// Request ID tracing: honour a well-formed inbound X-Request-Id, else
+// mint one; always echo it so clients/logs can correlate a request.
+app.use((req, res, next) => {
+  const incoming = req.get("x-request-id");
+  const id = /^[A-Za-z0-9-]{8,64}$/.test(incoming || "") ? incoming : crypto.randomUUID();
+  req.id = id;
+  res.set("X-Request-Id", id);
+  next();
+});
+
+// Per-route usage counters for GET /api/v1/usage (static assets skipped).
+app.use((req, res, next) => {
+  const p = req.path || "";
+  if (/^(\/css|\/js|\/icons)\//.test(p) || /\.(js|css|svg|png|ico|webmanifest)$/.test(p)) return next();
+  res.on("finish", () => requestUsage.observe(req.method, p, res.statusCode));
+  next();
+});
 
 const uploadLimiter = rateLimit({
   windowMs: RATE_LIMIT_WINDOW_MS,
@@ -469,7 +506,7 @@ function buildOcrResponse(result, lang, arabicOptions = {}, postOptions = {}, pr
   return response;
 }
 
-const api = { runOcr, extractPdfText, repairPdfXref, getScheduler, buildOcrResponse, preprocessImage, preprocessImageWithInfo, preprocessImageBuffer, applyPostProcessing, extractEntities, detectTextZones, zonesModule, paddleModule, formTemplatesModule, ocrMetrics, registerOcrDocument, userStore };
+const api = { runOcr, extractPdfText, repairPdfXref, getScheduler, buildOcrResponse, preprocessImage, preprocessImageWithInfo, preprocessImageBuffer, applyPostProcessing, extractEntities, detectTextZones, zonesModule, paddleModule, formTemplatesModule, ocrMetrics, requestUsage, validateProductionSecrets, registerOcrDocument, userStore };
 
 // Optional local-dev convenience: when UI_DEV_API_KEY is set, seed this
 // browser's API key (localStorage "sowftApiKey", read by js/api.js) so a
@@ -505,7 +542,7 @@ app.get("/", (req, res) => {
 
 // SPA fallback for deep linking — serve index.html for unknown GET paths
 // that are not API endpoints. Hash-based client routing handles the rest.
-app.get(/^(?!\/api|\/auth|\/health|\/text|\/ocr|\/legacy-form|\/uploads).*$/, (req, res) => {
+app.get(/^(?!\/api|\/auth|\/health|\/version|\/text|\/ocr|\/legacy-form|\/uploads).*$/, (req, res) => {
   const p = path.join(__dirname, "public", "ui", "index.html");
   if (fs.existsSync(p)) {
     res.setHeader("Cache-Control", "no-cache");
@@ -526,7 +563,7 @@ app.get("/api", (req, res) => {
     status: "running",
     version: "v1",
     mode: "default",
-    endpoints: ["/health", "/api/v1/health", "/api/v1/metrics", "/api/v1/engines/health", "/ocr", "/ocr/batch", "/ocr/zones/detect", "/ocr/form-extract", "/api/v1/paddle/status", "/api/v1/form-templates", "/api/v1/form-templates/detect", "/api/v1/form-templates/match", "/auth/config", "/auth/login", "/auth/register", "/auth/me", "/auth/logout", "/api/v1/ocr/zone-sets", "/text/arabic/normalize", "/text/arabic/analyze", "/text/french/normalize", "/text/french/analyze"],
+    endpoints: ["/health", "/health/live", "/health/ready", "/version", "/api/v1/health", "/api/v1/metrics", "/api/v1/metrics/prometheus", "/api/v1/usage", "/api/v1/engines/health", "/ocr", "/ocr/batch", "/ocr/zones/detect", "/ocr/form-extract", "/api/v1/paddle/status", "/api/v1/form-templates", "/api/v1/form-templates/detect", "/api/v1/form-templates/match", "/auth/config", "/auth/login", "/auth/register", "/auth/me", "/auth/logout", "/api/v1/ocr/zone-sets", "/text/arabic/normalize", "/text/arabic/analyze", "/text/french/normalize", "/text/french/analyze"],
     supportedLanguages: VALID_LANGUAGES,
     maxFileSize: `${MAX_FILE_SIZE / 1024 / 1024}MB`,
   });
@@ -538,6 +575,51 @@ app.get("/health", (req, res) => {
 
 app.get("/api/v1/health", (req, res) => {
   res.json({ status: "ok", service: "multilingual-ocr-service", version: "v1", mode: "default", timestamp: new Date().toISOString() });
+});
+
+// Liveness: process is up (never depends on downstream systems).
+app.get("/health/live", (req, res) => {
+  res.json({ status: "ok", service: "multilingual-ocr-service", timestamp: new Date().toISOString() });
+});
+
+// Readiness: accepting traffic (false while shutting down). Persistence
+// mode is reported for orchestrator diagnostics; memory mode is ready.
+app.get("/health/ready", (req, res) => {
+  const ready = !serverShuttingDown;
+  res.status(ready ? 200 : 503).json({
+    status: ready ? "ready" : "draining",
+    service: "multilingual-ocr-service",
+    timestamp: new Date().toISOString(),
+    checks: {
+      server: "up",
+      persistence: persistenceManager ? "configured" : "memory",
+    },
+  });
+});
+
+// Build/version info for deployments and support diagnostics.
+app.get("/version", (req, res) => {
+  const pkg = require("./package.json");
+  res.json({
+    service: "multilingual-ocr-service",
+    name: pkg.name,
+    version: pkg.version,
+    apiVersion: "v1",
+    gitSha: process.env.GIT_SHA || process.env.BUILD_SHA || "unknown",
+    node: process.version,
+    uptimeSeconds: Math.round(process.uptime()),
+    timestamp: new Date().toISOString(),
+  });
+});
+
+app.get("/api/v1/metrics/prometheus", (req, res) => {
+  res.set("Content-Type", "text/plain; version=0.0.4; charset=utf-8");
+  res.send(ocrMetrics.toPrometheus());
+});
+
+app.get("/api/v1/usage", (req, res) => {
+  const limit = Number.isFinite(Number(req.query.limit)) ? Math.min(Math.max(Number(req.query.limit), 1), 100) : 20;
+  res.json(requestUsage.snapshot(limit));
 });
 
 function httpError(status, message) {
@@ -554,6 +636,55 @@ function parseJsonBodyField(value, field) {
   } catch (err) {
     throw httpError(400, `Invalid JSON in '${field}' field`);
   }
+}
+
+// Idempotency-Key replay cache for POST /ocr (in-memory, 10 min TTL,
+// capped): same key + same file hash + lang + format replays the
+// stored response with `Idempotency-Replayed: true` instead of re-OCR.
+const ocrIdempotencyCache = new Map();
+const OCR_IDEMPOTENCY_TTL_MS = 10 * 60 * 1000;
+const OCR_IDEMPOTENCY_MAX = 200;
+
+function wordsToTsv(words) {
+  const lines = ["level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext"];
+  let lineNo = 1;
+  let prevY = null;
+  (words || []).forEach((w, i) => {
+    const b = w.bbox || {};
+    const y = typeof b.y0 === "number" ? b.y0 : 0;
+    if (prevY !== null && Math.abs(y - prevY) > 50) lineNo += 1;
+    prevY = y;
+    const conf = Number.isFinite(w.confidence) ? Math.round(w.confidence) : -1;
+    lines.push([5, 1, 1, 1, lineNo, i + 1, Math.round(b.x0 || 0), Math.round(b.y0 || 0), Math.round((b.x1 || 0) - (b.x0 || 0)), Math.round((b.y1 || 0) - (b.y0 || 0)), conf, String(w.text || "").replace(/[\t\r\n]+/g, " ")].join("\t"));
+  });
+  return lines.join("\n") + "\n";
+}
+
+function sendOcrResponse(req, res, response, { idemKey = null, words = null } = {}) {
+  const format = String(req.body.format || req.query.format || "json").toLowerCase();
+  const store = (contentType, body, disposition) => {
+    if (!idemKey) return;
+    if (ocrIdempotencyCache.size >= OCR_IDEMPOTENCY_MAX) {
+      ocrIdempotencyCache.delete(ocrIdempotencyCache.keys().next().value);
+    }
+    ocrIdempotencyCache.set(idemKey, { expiresAt: Date.now() + OCR_IDEMPOTENCY_TTL_MS, contentType, body, disposition });
+  };
+  if (format === "txt") {
+    const body = response.text || "";
+    store("text/plain; charset=utf-8", body, 'attachment; filename="ocr.txt"');
+    res.set({ "Content-Type": "text/plain; charset=utf-8", "Content-Disposition": 'attachment; filename="ocr.txt"' });
+    return res.send(body);
+  }
+  if (format === "tsv") {
+    const body = wordsToTsv(words || (Array.isArray(response.words) ? response.words : []));
+    store("text/tab-separated-values; charset=utf-8", body, 'attachment; filename="ocr.tsv"');
+    res.set({ "Content-Type": "text/tab-separated-values; charset=utf-8", "Content-Disposition": 'attachment; filename="ocr.tsv"' });
+    return res.send(body);
+  }
+  const body = JSON.stringify(response);
+  store("application/json; charset=utf-8", body, null);
+  res.set("Content-Type", "application/json; charset=utf-8");
+  return res.send(body);
 }
 
 app.post("/ocr", uploadLimiter, upload.single("file"), async (req, res) => {
@@ -598,6 +729,12 @@ app.post("/ocr", uploadLimiter, upload.single("file"), async (req, res) => {
   const removeDiacritics = req.body.removeDiacritics === "true";
   const applyOcrCorrections = req.body.applyOcrCorrections === "true";
 
+  const ocrFormat = String(req.body.format || req.query.format || "json").toLowerCase();
+  if (!["json", "txt", "tsv"].includes(ocrFormat)) {
+    if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+    return res.status(400).json({ error: `Unsupported format: ${ocrFormat}. Allowed: json, txt, tsv.` });
+  }
+
   const arabicOptions = {
     convertNumerals,
     normalizeHamza,
@@ -624,6 +761,21 @@ app.post("/ocr", uploadLimiter, upload.single("file"), async (req, res) => {
 
   const jobToken = ocrMetrics.begin();
   try {
+    let idemKey = null;
+    const idemHeader = req.get("Idempotency-Key");
+    if (idemHeader) {
+      const fileHash = crypto.createHash("sha256").update(fs.readFileSync(req.file.path)).digest("hex");
+      idemKey = `${idemHeader}:${fileHash}:${lang}:${ocrFormat}`;
+      const hit = ocrIdempotencyCache.get(idemKey);
+      if (hit && hit.expiresAt > Date.now()) {
+        ocrMetrics.success(jobToken, null);
+        res.set("Idempotency-Replayed", "true");
+        res.set("Content-Type", hit.contentType);
+        if (hit.disposition) res.set("Content-Disposition", hit.disposition);
+        return res.send(hit.body);
+      }
+      if (hit) ocrIdempotencyCache.delete(idemKey);
+    }
     const ext = path.extname(req.file.originalname).toLowerCase();
     if (ext === ".pdf") {
       if (zoneRequest) {
@@ -635,7 +787,7 @@ app.post("/ocr", uploadLimiter, upload.single("file"), async (req, res) => {
       response.pages = 1;
       ocrMetrics.success(jobToken, null);
       await registerOcrDocument({ title: req.file.originalname, lang, confidence: null, text: response.text, docType: "ocr-pdf" });
-      res.json(response);
+      sendOcrResponse(req, res, response, { idemKey });
     } else if (zoneRequest) {
       const fileBuffer = fs.readFileSync(req.file.path);
       let zones;
@@ -679,7 +831,7 @@ app.post("/ocr", uploadLimiter, upload.single("file"), async (req, res) => {
       full.zones = zoneResults;
       ocrMetrics.success(jobToken, meanConfidence);
       await registerOcrDocument({ title: req.file.originalname, lang, confidence: Math.round(meanConfidence * 10) / 10, text: assembled, docType: "ocr-image", metadata: { zones: zoneResults.length } });
-      res.json(full);
+      sendOcrResponse(req, res, full, { idemKey, words: zoneResults.flatMap((z) => (Array.isArray(z.words) ? z.words : [])) });
     } else {
       const pre = await api.preprocessImageWithInfo(req.file.path, preprocessOptions);
       const result = await api.runOcr(pre.buffer, lang, psm);
@@ -690,7 +842,7 @@ app.post("/ocr", uploadLimiter, upload.single("file"), async (req, res) => {
       });
       ocrMetrics.success(jobToken, response.confidence);
       await registerOcrDocument({ title: req.file.originalname, lang, confidence: response.confidence, text: response.text, docType: "ocr-image" });
-      res.json(response);
+      sendOcrResponse(req, res, response, { idemKey, words: result.words });
     }
   } catch (err) {
     ocrMetrics.failure(jobToken, err);
@@ -856,6 +1008,28 @@ app.get("/api/v1/ocr/zone-sets", (req, res) => {
   res.json({ zoneSets: zonesModule.listZoneSets() });
 });
 
+app.get("/api/v1/ocr/zone-sets/export", (req, res) => {
+  const includePredefined = req.query.includePredefined === "true";
+  const zoneSets = zonesModule.listZoneSets()
+    .filter((s) => includePredefined || !s.predefined)
+    .map((s) => ({
+      name: s.name,
+      ...(s.description ? { description: s.description } : {}),
+      ...(s.lang ? { lang: s.lang } : {}),
+      ...(s.names ? { names: s.names } : {}),
+      ...(s.category ? { category: s.category } : {}),
+      zones: s.zones,
+    }));
+  res.json({ format: "sowft-zone-sets", version: 1, exportedAt: new Date().toISOString(), zoneSets });
+});
+
+app.post("/api/v1/ocr/zone-sets/import", (req, res) => {
+  const items = bulkItems(req.body, "zoneSets");
+  if (!items) return res.status(400).json({ error: "Expected { zoneSets: [...] }" });
+  if (items.length > 100) return res.status(400).json({ error: "At most 100 zone sets per import" });
+  res.status(201).json(bulkImport(items, (z) => zonesModule.createZoneSet(z)));
+});
+
 app.get("/api/v1/ocr/zone-sets/:id", (req, res) => {
   const zoneSet = zonesModule.getZoneSet(req.params.id);
   if (!zoneSet) return res.status(404).json({ error: "Zone set not found" });
@@ -984,6 +1158,57 @@ app.post("/api/v1/form-templates/match", (req, res) => {
   res.json({ matches });
 });
 
+// Bulk export/import for migration between instances. Export excludes
+// seeded predefined templates unless includePredefined=true; import
+// validates every item, skips name duplicates, and never honours a
+// client-supplied predefined flag. Registered before /:id routes.
+function bulkImport(items, createFn) {
+  const created = [];
+  const skipped = [];
+  const errors = [];
+  for (const item of items) {
+    const name = item && typeof item.name === "string" ? item.name : "(unnamed)";
+    try {
+      const made = createFn({ ...item, predefined: false });
+      created.push({ id: made.id, name: made.name });
+    } catch (err) {
+      if (/already exists/.test(err.message)) skipped.push(name);
+      else errors.push({ name, error: err.message });
+    }
+  }
+  return { created, skipped, errors };
+}
+function bulkItems(body, key) {
+  if (Array.isArray(body)) return body;
+  if (Array.isArray(body && body[key])) return body[key];
+  if (Array.isArray(body && body.data && body.data[key])) return body.data[key];
+  return null;
+}
+
+app.get("/api/v1/form-templates/export", (req, res) => {
+  const includePredefined = req.query.includePredefined === "true";
+  const templates = formTemplatesModule.listFormTemplates()
+    .filter((t) => includePredefined || !t.predefined)
+    .map((t) => ({
+      name: t.name,
+      ...(t.description ? { description: t.description } : {}),
+      ...(t.lang ? { lang: t.lang } : {}),
+      ...(t.names ? { names: t.names } : {}),
+      ...(t.descriptions ? { descriptions: t.descriptions } : {}),
+      ...(t.anchors ? { anchors: t.anchors } : {}),
+      ...(t.category ? { category: t.category } : {}),
+      fields: t.fields,
+    }));
+  res.json({ format: "sowft-form-templates", version: 1, exportedAt: new Date().toISOString(), templates });
+});
+
+app.post("/api/v1/form-templates/import", (req, res) => {
+  const items = bulkItems(req.body, "templates");
+  if (!items) return res.status(400).json({ error: "Expected { templates: [...] }" });
+  if (items.length > 100) return res.status(400).json({ error: "At most 100 templates per import" });
+  res.status(201).json(bulkImport(items, (t) => formTemplatesModule.createFormTemplate(t)));
+});
+
 app.get("/api/v1/form-templates/:id", (req, res) => {
   const template = formTemplatesModule.getFormTemplate(req.params.id);
   if (!template) return res.status(404).json({ error: "Form template not found" });
@@ -1103,6 +1328,34 @@ app.post("/ocr/form-extract", uploadLimiter, upload.single("file"), async (req, 
   } finally {
     cleanup();
   }
+});
+
+app.post("/text/detect-language", textLimiter, express.text({ type: "text/plain", limit: "1mb" }), (req, res) => {
+  const text = typeof req.body === "string" ? req.body : "";
+  if (!text.trim()) return res.status(400).json({ error: "No text provided" });
+  const arabicChars = (text.match(/[\u0600-\u06FF]/g) || []).length;
+  const latinChars = (text.match(/[A-Za-z]/g) || []).length;
+  const accentedChars = (text.match(/[àâäéèêëîïôöùûüÿç]/gi) || []).length;
+  const tokens = text.toLowerCase().split(/[^\p{L}]+/u).filter(Boolean);
+  const frStop = new Set(["le", "la", "les", "de", "des", "du", "et", "est", "une", "un", "au", "aux", "pour", "dans", "sur", "qui", "que", "pas", "plus", "avec", "vous", "nous", "bonjour", "merci", "français", "texte"]);
+  const enStop = new Set(["the", "a", "an", "and", "is", "are", "of", "to", "in", "on", "for", "with", "you", "we", "this", "that", "hello", "thank", "thanks", "english", "text"]);
+  const frenchHits = tokens.filter((t) => frStop.has(t)).length;
+  const englishHits = tokens.filter((t) => enStop.has(t)).length;
+  const totalScript = arabicChars + latinChars;
+  const arabicShare = totalScript ? arabicChars / totalScript : 0;
+  const latinShare = totalScript ? latinChars / totalScript : 0;
+  let language = "unknown";
+  if (arabicChars > 0 && latinChars > 0 && arabicShare > 0.2 && latinShare > 0.2) language = "mixed";
+  else if (arabicChars > 0 && arabicShare >= latinShare) language = "ara";
+  else if (latinChars > 0 && (frenchHits > englishHits || accentedChars >= 3)) language = "fra";
+  else if (latinChars > 0) language = "eng";
+  res.json({
+    language,
+    containsArabic: containsArabic(text),
+    containsFrench: containsFrench(text),
+    direction: language === "ara" || language === "mixed" ? detectTextDirection(text) : "ltr",
+    scores: { arabicChars, latinChars, accentedChars, frenchStopwordHits: frenchHits, englishStopwordHits: englishHits },
+  });
 });
 
 app.post("/text/arabic/normalize", textLimiter, express.text({ type: "text/plain", limit: "1mb" }), (req, res) => {
@@ -1305,7 +1558,18 @@ function sessionPayload(record) {
   };
 }
 app.get("/auth/config", (req, res) => {
-  res.json({ enabled: true, registration: true, seedUsers: userStore.listSeedUsers() });
+  const { MIN_PASSWORD_LENGTH, USERNAME_RE } = require("./src/modules/auth/user-store");
+  res.json({
+    enabled: true,
+    registration: true,
+    seedUsers: userStore.listSeedUsers(),
+    passwordPolicy: {
+      minLength: MIN_PASSWORD_LENGTH,
+      usernamePattern: USERNAME_RE.source,
+      usernameMinLength: 3,
+      usernameMaxLength: 32,
+    },
+  });
 });
 app.post("/auth/login", textLimiter, (req, res) => {
   const { username, password } = req.body || {};
@@ -1329,6 +1593,22 @@ app.get("/auth/me", (req, res) => {
 app.post("/auth/logout", (req, res) => {
   const token = bearerToken(req);
   if (token) userStore.destroySession(token);
+  res.status(204).end();
+});
+
+// Own-session inventory (token prefixes only) + revoke by prefix,
+// for enterprise session hygiene ("sign out everywhere" per device).
+app.get("/auth/sessions", (req, res) => {
+  const token = bearerToken(req);
+  const record = userStore.getSessionUser(token);
+  if (!record) return res.status(401).json({ error: "Not authenticated" });
+  res.json({ sessions: userStore.listSessionsForUser(record.id, token) });
+});
+app.delete("/auth/sessions/:prefix", (req, res) => {
+  const record = userStore.getSessionUser(bearerToken(req));
+  if (!record) return res.status(401).json({ error: "Not authenticated" });
+  const revoked = userStore.revokeSessionsByPrefix(record.id, String(req.params.prefix || ""));
+  if (!revoked) return res.status(404).json({ error: "Session not found" });
   res.status(204).end();
 });
 
@@ -1396,6 +1676,7 @@ app.use((err, req, res, next) => {
 });
 
 function gracefulShutdown() {
+  serverShuttingDown = true;
   console.log("Received shutdown signal, draining...");
   // Persist state before closing
   if (persistenceManager) {
@@ -1429,6 +1710,7 @@ let httpServer = null;
 async function gracefulShutdownPostgres() {
   if (postgresShutdownStarted) return;
   postgresShutdownStarted = true;
+  serverShuttingDown = true;
   console.log("Received shutdown signal, draining (PostgreSQL)...");
   const force = setTimeout(() => {
     console.error("Forced shutdown due to timeout");
@@ -1464,6 +1746,13 @@ process.on("SIGINT", isPostgresPersistence ? gracefulShutdownPostgres : graceful
 module.exports = { app, ...api };
 
 if (require.main === module) {
+  if (process.env.NODE_ENV === "production") {
+    const problems = validateProductionSecrets();
+    if (problems.length) {
+      console.error(`Refusing to start in production: ${problems.join("; ")}`);
+      process.exit(1);
+    }
+  }
   httpServer = app.listen(PORT, () => {
     console.log(`OCR service running on http://localhost:${PORT}`);
   });
