@@ -15,6 +15,7 @@ const { processArabicPipeline, tokenizeArabicText, containsArabic, detectTextDir
 const { processFrenchPipeline, containsFrench } = require("./src/frenchPipeline");
 const { preprocessImageBuffer } = require("./src/modules/ocr-processing/preprocess");
 const { rasterizePdfPages, pdfPageCount } = require("./src/modules/ocr-processing/pdf-raster");
+const duplicatesModule = require("./src/modules/document-repository/duplicates");
 const { applyPostProcessing, extractEntities } = require("./src/modules/ocr-processing/postprocess");
 const { detectTextZones } = require("./src/modules/ocr-processing/zone-detect");
 const zonesModule = require("./src/modules/ocr-processing/zones");
@@ -428,17 +429,35 @@ async function runOcr(buffer, lang = "eng", psm = null) {
 }
 
 /**
+ * Duplicate check for a fresh OCR upload (Bulk 2): fingerprint the
+ * uploaded file bytes + OCR text and match against documents already
+ * in the default tenant. Computed BEFORE registration so the response
+ * can warn ("duplicateOf"-style matches); the fingerprint is then
+ * stored with the new document via registerOcrDocument.
+ */
+function ocrDuplicates(filePath, text) {
+  try {
+    const repository = documentRepoModule.repository;
+    const fingerprint = duplicatesModule.buildFingerprint({ contentBuffer: fs.readFileSync(filePath), text: text || "" });
+    const docs = repository.listDocuments("default", { limit: 10000, offset: 0 });
+    return { fingerprint, duplicates: duplicatesModule.findDuplicates(fingerprint, docs) };
+  } catch (err) {
+    return { fingerprint: null, duplicates: [] };
+  }
+}
+
+/**
  * Register a completed OCR job as a document in the default tenant
  * so /api/v1/documents stats and the Overview activity feed reflect
  * real usage. Best-effort: failures are logged, never break OCR.
  */
-async function registerOcrDocument({ title, lang, confidence, text, docType = "document", metadata = {} }) {
+async function registerOcrDocument({ title, lang, confidence, text, docType = "document", metadata = {}, fingerprint = null }) {
   try {
     const repository = documentRepoModule.repository;
     if (!repository.getTenant("default")) {
       await repository.createTenant({ id: "default", name: "Default" });
     }
-    await repository.registerDocument({
+    return await repository.registerDocument({
       tenantId: "default",
       title: title || "Untitled OCR document",
       docType,
@@ -449,11 +468,13 @@ async function registerOcrDocument({ title, lang, confidence, text, docType = "d
         lang: lang || "eng",
         ...(Number.isFinite(confidence) ? { confidence } : {}),
         ...metadata,
+        ...(fingerprint ? { fingerprint } : {}),
       },
       createdBy: "ui-ocr",
     });
   } catch (err) {
     console.warn("Failed to register OCR document:", err.message);
+    return null;
   }
 }
 
@@ -858,6 +879,8 @@ app.post("/ocr", uploadLimiter, upload.single("file"), async (req, res) => {
       }
       const { response, metricConfidence, words } = await ocrPdf(req.file.path, lang, arabicOptions, postOptions, preprocessOptions, psm);
       ocrMetrics.success(jobToken, metricConfidence);
+      const pdfDup = ocrDuplicates(req.file.path, response.text);
+      response.duplicates = pdfDup.duplicates;
       await registerOcrDocument({
         title: req.file.originalname,
         lang,
@@ -865,6 +888,7 @@ app.post("/ocr", uploadLimiter, upload.single("file"), async (req, res) => {
         text: response.text,
         docType: "ocr-pdf",
         metadata: { pages: response.pages, ocrMode: response.ocrMode },
+        fingerprint: pdfDup.fingerprint,
       });
       sendOcrResponse(req, res, response, { idemKey, words });
     } else if (zoneRequest) {
@@ -909,7 +933,9 @@ app.post("/ocr", uploadLimiter, upload.single("file"), async (req, res) => {
       full.text = assembled;
       full.zones = zoneResults;
       ocrMetrics.success(jobToken, meanConfidence);
-      await registerOcrDocument({ title: req.file.originalname, lang, confidence: Math.round(meanConfidence * 10) / 10, text: assembled, docType: "ocr-image", metadata: { zones: zoneResults.length } });
+      const zoneDup = ocrDuplicates(req.file.path, assembled);
+      full.duplicates = zoneDup.duplicates;
+      await registerOcrDocument({ title: req.file.originalname, lang, confidence: Math.round(meanConfidence * 10) / 10, text: assembled, docType: "ocr-image", metadata: { zones: zoneResults.length }, fingerprint: zoneDup.fingerprint });
       sendOcrResponse(req, res, full, { idemKey, words: zoneResults.flatMap((z) => (Array.isArray(z.words) ? z.words : [])) });
     } else {
       const pre = await api.preprocessImageWithInfo(req.file.path, preprocessOptions);
@@ -920,7 +946,9 @@ app.post("/ocr", uploadLimiter, upload.single("file"), async (req, res) => {
         ...(psm != null ? { psm } : {}),
       });
       ocrMetrics.success(jobToken, response.confidence);
-      await registerOcrDocument({ title: req.file.originalname, lang, confidence: response.confidence, text: response.text, docType: "ocr-image" });
+      const imgDup = ocrDuplicates(req.file.path, response.text);
+      response.duplicates = imgDup.duplicates;
+      await registerOcrDocument({ title: req.file.originalname, lang, confidence: response.confidence, text: response.text, docType: "ocr-image", fingerprint: imgDup.fingerprint });
       sendOcrResponse(req, res, response, { idemKey, words: result.words });
     }
   } catch (err) {
@@ -1032,6 +1060,8 @@ app.post("/ocr/batch", uploadLimiter, upload.array("files", 10), async (req, res
         metricConfidence = response.confidence;
       }
       ocrMetrics.success(jobToken, metricConfidence);
+      const batchDup = ocrDuplicates(file.path, response.text);
+      response.duplicates = batchDup.duplicates;
       await registerOcrDocument({
         title: file.originalname,
         lang,
@@ -1041,6 +1071,7 @@ app.post("/ocr/batch", uploadLimiter, upload.array("files", 10), async (req, res
         metadata: ext === ".pdf"
           ? { source: "ocr-batch", pages: response.pages, ocrMode: response.ocrMode }
           : { source: "ocr-batch" },
+        fingerprint: batchDup.fingerprint,
       });
       results.push({ file: file.originalname, ...response });
     } catch (err) {
@@ -1384,6 +1415,7 @@ app.post("/ocr/form-extract", uploadLimiter, upload.single("file"), async (req, 
       paddleModule.extractFields(template, result.words || [], { width: meta.width, height: meta.height })
     );
     ocrMetrics.success(jobToken, result.confidence || 0);
+    const formDup = ocrDuplicates(req.file.path, result.text || "");
     await registerOcrDocument({
       title: req.file.originalname,
       lang,
@@ -1391,6 +1423,7 @@ app.post("/ocr/form-extract", uploadLimiter, upload.single("file"), async (req, 
       text: result.text || "",
       docType: template.predefined ? (template.key || "predefined") : "form",
       metadata: { source: "form-extract", template: template.name, category: template.category || null, templateKey: template.key || null },
+      fingerprint: formDup.fingerprint,
     });
     res.json({
       template: { id: template.id || null, name: template.name, key: template.key || null, category: template.category || null, predefined: !!template.predefined },
@@ -1400,6 +1433,7 @@ app.post("/ocr/form-extract", uploadLimiter, upload.single("file"), async (req, 
       confidence: result.confidence || 0,
       values: extracted.values,
       fields: extracted.fields,
+      duplicates: formDup.duplicates,
     });
   } catch (err) {
     if (jobToken) ocrMetrics.failure(jobToken, err);

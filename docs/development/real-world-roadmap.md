@@ -25,6 +25,12 @@ product can actually do today.
    file SHA-256 + normalised extracted-text fingerprint + vendor /
    invoice-number / total similarity on registration, with a
    `duplicateOf` warning surfaced in responses and a duplicates queue.
+   **Shipped:** fingerprints stored as `metadata.fingerprint` at
+   registration (`src/modules/document-repository/duplicates.js`);
+   explainable scores (identical-file 100, identical-text 95,
+   invoice-ref+amount 85, ref 70, amount+date 55) returned as
+   `duplicates[]` on document creation and every OCR path, plus
+   `GET /api/v1/documents/:id/duplicates`.
 
 3. **Wrong numbers pass silently.** OCR reads are trusted even when
    arithmetic or identifier checksums fail. → **Bulk 3: cross-field
@@ -69,9 +75,9 @@ product can actually do today.
 
 | Bulk | Feature | State |
 |---|---|---|
-| 1 | Scanned multi-page PDF OCR | Shipped with this change |
-| 2 | Duplicate detection | Next candidate |
-| 3 | Cross-field validation + confidence routing | Proposed |
+| 1 | Scanned multi-page PDF OCR | Shipped |
+| 2 | Duplicate detection | Shipped |
+| 3 | Cross-field validation + confidence routing | Next candidate |
 | 4 | Hot-folder ingestion | Proposed |
 | 5 | Accounting export (CSV/XLSX/XML) | Proposed |
 | 6 | Full-text search | Proposed |

@@ -66,6 +66,12 @@ Implemented today:
   import (`…/export`, `…/import`) for moving configurations between
   instances; predefined Algerian templates are excluded unless
   requested explicitly.
+- **Duplicate detection** — every document is fingerprinted (file
+  SHA-256, normalised-text SHA-256, invoice-ref/amount/date business
+  keys); registrations and OCR uploads warn about likely duplicates
+  with explainable scores (`duplicates` response field,
+  `GET /api/v1/documents/:id/duplicates`) to prevent double payment
+  of the same invoice.
 - **Structured field handling** — documents carry metadata, tags and
   `docType` categorization; corrections target named fields
   (e.g. `field_total`) with original-vs-corrected values preserved.

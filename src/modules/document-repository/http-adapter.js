@@ -26,6 +26,7 @@ const {
   metadataSearch,
   search,
 } = require(".");
+const duplicatesModule = require("./duplicates");
 
 // Single shared repository instance (in-memory for now; can be swapped for persistent backend)
 const repository = new DocumentRepository({});
@@ -177,19 +178,29 @@ router.post("/documents", ...writeGuard, async (req, res) => {
     }
     const { title, parentId, folderId, docType, metadata, extractedText, createdBy, content } = req.body || {};
 
+    // Duplicate detection (Bulk 2): fingerprint this document and
+    // match against the tenant's existing documents BEFORE registering,
+    // so the create response can warn about likely duplicates.
+    const fingerprint = duplicatesModule.buildFingerprint({ content, text: extractedText });
+    const existingDocs = repository.listDocuments(tenantId, { limit: 10000, offset: 0 });
+    const duplicates = duplicatesModule.findDuplicates(fingerprint, existingDocs);
+
     const doc = await repository.registerDocument({
       tenantId,
       title,
       parentId,
       folderId,
       docType,
-      metadata: metadata || {},
+      metadata: {
+        ...(metadata || {}),
+        ...(fingerprint.fileSha256 || fingerprint.textSha256 ? { fingerprint } : {}),
+      },
       extractedText,
       createdBy,
       content: content || null,
     });
 
-    res.status(201).json({ document: formatDocument(doc) });
+    res.status(201).json({ document: formatDocument(doc), duplicates });
   } catch (err) {
     console.error("Register document error:", err.message);
     res.status(500).json({ error: "Failed to register document", details: err.message });
@@ -319,6 +330,26 @@ router.get("/documents/:id/checksum", ...downloadGuard, async (req, res) => {
   } catch (err) {
     console.error("Get document checksum error:", err.message);
     res.status(500).json({ error: "Failed to compute checksum", details: err.message });
+  }
+});
+
+/**
+ * GET /api/v1/documents/:id/duplicates
+ * Likely duplicates of this document within the tenant (Bulk 2):
+ * identical file/text fingerprints and business-key matches
+ * (invoice ref / amount / date), each with an explainable score.
+ */
+router.get("/documents/:id/duplicates", ...downloadGuard, async (req, res) => {
+  try {
+    const doc = repository.getDocument(req.tenantId, req.params.id);
+    if (!doc) return res.status(404).json({ error: "Document not found" });
+    const fingerprint = duplicatesModule.fingerprintOfDocument(doc);
+    const docs = repository.listDocuments(req.tenantId, { limit: 10000, offset: 0 });
+    const duplicates = duplicatesModule.findDuplicates(fingerprint, docs, { excludeId: doc.id });
+    res.json({ documentId: doc.id, duplicates });
+  } catch (err) {
+    console.error("Get document duplicates error:", err.message);
+    res.status(500).json({ error: "Failed to find duplicates", details: err.message });
   }
 });
 

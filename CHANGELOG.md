@@ -8,6 +8,22 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Bulk 2 — duplicate detection** (`src/modules/document-repository/duplicates.js`):
+  every document now carries a fingerprint (`metadata.fingerprint`):
+  SHA-256 of the stored original bytes, SHA-256 of normalised
+  extracted text (case/whitespace/accent-insensitive), and business
+  keys (invoice references, normalised amounts, dates) extracted
+  from the text. Registration — `POST /api/v1/documents` as well as
+  every OCR path (`/ocr` image/PDF/zones, `/ocr/batch`,
+  `/ocr/form-extract`) — scores the new document against the
+  tenant's existing documents and warns with explainable matches
+  (`identical-file` 100, `identical-text` 95, same invoice ref +
+  amount 85, same ref 70, same amount + date 55) in a `duplicates`
+  response field; `GET /api/v1/documents/:id/duplicates` lists a
+  document's matches on demand. Documents registered before this
+  feature are fingerprinted on the fly from stored content/text;
+  deleted documents are excluded. Tests:
+  `tests/duplicate-detection.test.js`.
 - **Bulk 1 — scanned multi-page PDF OCR** (`src/modules/ocr-processing/pdf-raster.js`):
   image-only PDFs (the standard scanned-invoice case) previously
   returned empty text because extraction is embedded-text-only. They
