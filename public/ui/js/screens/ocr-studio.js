@@ -254,7 +254,7 @@
     }
     const pages = (result && result.pages) ? result.pages : (file.name.toLowerCase().endsWith(".pdf") ? "1 (PDF)" : "1 (image)");
     return `
-      <div class="mb-2"><strong>File:</strong> ${escapeHtml(file.name)}</div>
+      <div class="mb-2"><strong>File:</strong> <span style="overflow-wrap: anywhere;">${escapeHtml(file.name)}</span></div>
       <div class="mb-2 small"><strong>Type:</strong> ${escapeHtml(file.type || "unknown")}</div>
       <div class="mb-2 small"><strong>Size:</strong> ${(file.size / 1024).toFixed(1)} KB</div>
       <div class="mb-2 small"><strong>Pages:</strong> ${pages}</div>

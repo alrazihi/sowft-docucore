@@ -219,7 +219,7 @@ a:hover { text-decoration: underline; }
   padding: 7px 14px; border-radius: var(--radius-sm);
   border: 1px solid var(--border-strong); background: var(--surface);
   color: var(--text); font-size: 13px; font-weight: 600; font-family: inherit;
-  cursor: pointer; line-height: 1.4; white-space: nowrap;
+  cursor: pointer; line-height: 1.4; white-space: normal; text-align: center; overflow-wrap: anywhere;
   transition: border-color 140ms ease, color 140ms ease, background 140ms ease, transform 120ms ease, box-shadow 140ms ease, filter 140ms ease;
 }
 .btn:hover { border-color: var(--accent); color: var(--accent); }
@@ -245,6 +245,8 @@ a:hover { text-decoration: underline; }
   transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 .input:hover, .select:hover, .textarea:hover { border-color: var(--accent); }
+.card select, .card textarea { max-width: 100%; }
+.textarea { min-width: 0; }
 .input:focus, .select:focus, .textarea:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
 .label { display: block; font-size: 12px; font-weight: 600; color: var(--text-2); margin-bottom: 5px; letter-spacing: 0.01em; }
 .field { margin-bottom: 14px; }
@@ -268,13 +270,13 @@ a:hover { text-decoration: underline; }
   border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);
 }
 .card-header {
-  display: flex; align-items: center; justify-content: space-between;
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px;
   padding: 14px 18px; border-bottom: 1px solid var(--border);
   font-weight: 700; letter-spacing: -0.01em;
 }
-.card-body { padding: 18px; }
+.card-body { padding: 18px; overflow-wrap: break-word; }
 .table { width: 100%; border-collapse: collapse; }
-.table th, .table td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+.table th, .table td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
 .table th { font-size: 12px; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.04em; background: var(--surface-2); }
 .table tbody tr { transition: background 120ms ease; }
 .table tbody tr:hover { background: var(--surface-2); }
@@ -429,12 +431,13 @@ body.auth-route .ds-content { padding: 0; }
 
 /* ---------- Grid helpers ---------- */
 .grid { display: grid; gap: 16px; }
+.grid > * { min-width: 0; }
 .grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
 .grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
 .grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
 .flex { display: flex; }
-.flex.gap-2 { gap: 8px; }
-.flex.gap-3 { gap: 12px; }
+.flex.gap-2 { gap: 8px; flex-wrap: wrap; }
+.flex.gap-3 { gap: 12px; flex-wrap: wrap; }
 .flex.between { justify-content: space-between; }
 .flex.center { align-items: center; }
 .mt-2 { margin-top: 8px; } .mt-3 { margin-top: 12px; } .mt-4 { margin-top: 16px; }
@@ -455,6 +458,11 @@ body.auth-route .ds-content { padding: 0; }
   .ds-header-search { display: none; }
   .user-chip-text { display: none; }
   .auth-card { padding: 24px 20px 18px; }
+  .grid.cols-3, .grid.cols-4 { grid-template-columns: 1fr; }
+  .card-body { padding: 14px; }
+  /* OCR Studio side panels carry inline max-widths for wide layouts;
+     let them use the full single column on narrow screens. */
+  .ocr-studio .card { max-width: none !important; }
 }
 
 /* ---------- Reduced motion ---------- */

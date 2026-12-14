@@ -62,6 +62,14 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Responsive clipping on OCR Studio** — measured via headless Edge
+  (CDP) at 1600/1280/1024/768/560/420px: long buttons ("Run OCR
+  (zones & processing)") and button rows clipped inside their panels
+  and the viewer toolbar overflowed at 420px. Buttons now wrap text,
+  flex gap rows and card headers wrap, grid items can shrink
+  (`min-width: 0`), long words break in cards/tables, and the layout
+  goes single-column at ≤560px (OCR Studio side panels included).
+  Regression tests: `tests/ui-responsive.test.js`.
 - **OCR execution in the default entry point (`app.js`)** — two
   pre-existing defects fixed with regression tests
   (`tests/ocr-pipeline.test.js`, real HTTP requests):
