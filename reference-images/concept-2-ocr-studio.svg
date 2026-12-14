@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900">
+  <defs>
+    <linearGradient id="brand" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2563eb"/><stop offset="1" stop-color="#7c3aed"/>
+    </linearGradient>
+    <linearGradient id="page" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#f8fafc"/>
+    </linearGradient>
+  </defs>
+  <rect width="1440" height="900" fill="#eef2f7"/>
+  <circle cx="1380" cy="-60" r="300" fill="#2563eb" opacity="0.08"/>
+  <circle cx="60" cy="920" r="260" fill="#7c3aed" opacity="0.07"/>
+
+  <!-- Top bar -->
+  <rect x="0" y="0" width="1440" height="72" fill="#ffffff"/>
+  <rect x="28" y="16" width="40" height="40" rx="11" fill="url(#brand)"/>
+  <path d="M40 42 V26 H56 M72 26 H88 V42 M88 54 V70 H72 M56 70 H40 V54" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+  <text x="82" y="36" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="bold" fill="#0f172a">Sowft DocuCore</text>
+  <text x="82" y="58" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#64748b">OCR Studio</text>
+  <rect x="520" y="18" width="400" height="36" rx="18" fill="#f1f5f9"/>
+  <circle cx="544" cy="36" r="8" fill="none" stroke="#94a3b8" stroke-width="3"/>
+  <text x="562" y="41" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#94a3b8">Search screens, documents, templates…</text>
+  <rect x="1160" y="18" width="104" height="36" rx="18" fill="#0f172a"/>
+  <text x="1176" y="41" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff">API Key</text>
+  <circle cx="1306" cy="36" r="17" fill="url(#brand)"/>
+  <text x="1298" y="42" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#fff">A</text>
+  <text x="1332" y="41" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#0f172a">Admin</text>
+
+  <!-- Preview panel -->
+  <rect x="28" y="96" width="830" height="560" rx="20" fill="#ffffff"/>
+  <text x="56" y="134" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="bold" fill="#0f172a">birth_certificate-scan.pdf</text>
+  <rect x="656" y="112" width="82" height="30" rx="15" fill="#eef2ff"/><text x="672" y="132" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#4338ca">Page 1/1</text>
+  <rect x="740" y="112" width="90" height="30" rx="15" fill="#f0fdf4"/><text x="756" y="132" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#15803d">96% conf.</text>
+
+  <!-- Document page -->
+  <rect x="170" y="168" width="440" height="456" rx="6" fill="url(#page)" stroke="#e2e8f0"/>
+  <rect x="200" y="196" width="220" height="18" rx="4" fill="#cbd5e1"/>
+  <g fill="#e2e8f0">
+    <rect x="200" y="236" width="380" height="10" rx="5"/><rect x="200" y="258" width="340" height="10" rx="5"/>
+    <rect x="200" y="280" width="360" height="10" rx="5"/><rect x="200" y="302" width="300" height="10" rx="5"/>
+    <rect x="200" y="340" width="380" height="10" rx="5"/><rect x="200" y="362" width="320" height="10" rx="5"/>
+    <rect x="200" y="384" width="350" height="10" rx="5"/><rect x="200" y="422" width="380" height="10" rx="5"/>
+    <rect x="200" y="444" width="290" height="10" rx="5"/><rect x="200" y="466" width="330" height="10" rx="5"/>
+  </g>
+  <rect x="200" y="520" width="150" height="34" rx="6" fill="#dbeafe"/>
+  <text x="216" y="542" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#1d4ed8">NIF 0999…</text>
+  <rect x="430" y="520" width="150" height="34" rx="6" fill="#ede9fe"/>
+  <text x="450" y="542" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#6d28d9">RC 16B…</text>
+
+  <!-- Zone overlays -->
+  <rect x="188" y="186" width="404" height="64" rx="8" fill="none" stroke="#2563eb" stroke-width="3" stroke-dasharray="10 7"/>
+  <rect x="188" y="162" width="104" height="24" rx="12" fill="#2563eb"/>
+  <text x="202" y="179" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff">Header zone</text>
+  <rect x="188" y="330" width="404" height="72" rx="8" fill="#2563eb" opacity="0.08" stroke="#2563eb" stroke-width="3"/>
+  <rect x="188" y="306" width="92" height="24" rx="12" fill="#2563eb"/>
+  <text x="202" y="323" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff">Name field</text>
+  <rect x="188" y="508" width="404" height="60" rx="8" fill="none" stroke="#7c3aed" stroke-width="3" stroke-dasharray="10 7"/>
+  <rect x="188" y="484" width="96" height="24" rx="12" fill="#7c3aed"/>
+  <text x="202" y="501" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#fff">Identifiers</text>
+
+  <!-- Zone strip -->
+  <rect x="28" y="680" width="830" height="192" rx="20" fill="#ffffff"/>
+  <text x="56" y="718" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="bold" fill="#0f172a">Zones</text>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="14">
+    <rect x="56" y="736" width="240" height="44" rx="12" fill="#eef2ff" stroke="#c7d2fe"/>
+    <text x="72" y="764" fill="#3730a3" font-weight="bold">Header — ara</text>
+    <rect x="312" y="736" width="240" height="44" rx="12" fill="#eff6ff" stroke="#bfdbfe"/>
+    <text x="328" y="764" fill="#1e40af" font-weight="bold">Name field — ara</text>
+    <rect x="568" y="736" width="240" height="44" rx="12" fill="#f5f3ff" stroke="#ddd6fe"/>
+    <text x="584" y="764" fill="#5b21b6" font-weight="bold">Identifiers — fra</text>
+    <rect x="56" y="796" width="752" height="52" rx="12" fill="#f8fafc"/>
+    <text x="72" y="828" fill="#475569">Auto-detected 3 zones · template: birth_certificate (predefined)</text>
+  </g>
+
+  <!-- Controls panel -->
+  <rect x="882" y="96" width="530" height="560" rx="20" fill="#ffffff"/>
+  <text x="910" y="134" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="bold" fill="#0f172a">Recognition</text>
+  <text x="910" y="164" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#64748b">LANGUAGE</text>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold">
+    <rect x="910" y="176" width="96" height="38" rx="19" fill="#0f172a"/><text x="934" y="201" fill="#fff">eng</text>
+    <rect x="1016" y="176" width="96" height="38" rx="19" fill="url(#brand)"/><text x="1042" y="201" fill="#fff">ara</text>
+    <rect x="1122" y="176" width="96" height="38" rx="19" fill="#f1f5f9" stroke="#e2e8f0"/><text x="1148" y="201" fill="#475569">fra</text>
+    <rect x="1228" y="176" width="156" height="38" rx="19" fill="#f1f5f9" stroke="#e2e8f0"/><text x="1246" y="201" fill="#475569">auto-detect</text>
+  </g>
+  <text x="910" y="250" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#64748b">IMAGE ENHANCEMENT</text>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#334155">
+    <text x="910" y="286">Contrast</text>
+    <rect x="1060" y="276" width="200" height="8" rx="4" fill="#e2e8f0"/><rect x="1060" y="276" width="130" height="8" rx="4" fill="url(#brand)"/><circle cx="1190" cy="280" r="9" fill="#fff" stroke="#2563eb" stroke-width="3"/>
+    <text x="1276" y="286">1.5×</text>
+    <text x="910" y="324">Deskew</text>
+    <rect x="1060" y="314" width="200" height="8" rx="4" fill="#e2e8f0"/><rect x="1060" y="314" width="196" height="8" rx="4" fill="#22c55e"/><circle cx="1256" cy="318" r="9" fill="#fff" stroke="#16a34a" stroke-width="3"/>
+    <text x="1276" y="324">auto</text>
+    <text x="910" y="362">Threshold</text>
+    <rect x="1060" y="352" width="200" height="8" rx="4" fill="#e2e8f0"/><rect x="1060" y="352" width="84" height="8" rx="4" fill="url(#brand)"/><circle cx="1144" cy="356" r="9" fill="#fff" stroke="#2563eb" stroke-width="3"/>
+    <text x="1276" y="362">adapt.</text>
+  </g>
+  <rect x="910" y="390" width="222" height="54" rx="14" fill="url(#brand)"/>
+  <text x="950" y="424" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="#fff">Run OCR</text>
+  <rect x="1148" y="390" width="236" height="54" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+  <circle cx="1188" cy="417" r="11" fill="none" stroke="#334155" stroke-width="3"/>
+  <text x="1208" y="423" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="#334155">Scan with camera</text>
+  <rect x="910" y="464" width="474" height="44" rx="12" fill="#f8fafc"/>
+  <text x="926" y="492" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#475569">Template: birth_certificate (auto-matched)</text>
+  <rect x="910" y="524" width="474" height="44" rx="12" fill="#f0fdf4"/>
+  <text x="926" y="552" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#15803d">Fields validated: NIN ✓ · date ✓ · RC ✓</text>
+  <rect x="910" y="584" width="474" height="44" rx="12" fill="#fffbeb"/>
+  <text x="926" y="612" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#b45309">1 field needs review before export</text>
+
+  <!-- Result strip -->
+  <rect x="882" y="680" width="530" height="192" rx="20" fill="#0f172a"/>
+  <circle cx="922" cy="714" r="20" fill="url(#brand)"/>
+  <text x="914" y="721" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#fff">Aa</text>
+  <text x="954" y="720" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="bold" fill="#f8fafc">Extracted text</text>
+  <rect x="1248" y="698" width="136" height="30" rx="15" fill="#052e16"/>
+  <text x="1268" y="718" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#86efac">Direction: RTL</text>
+  <g fill="#334155">
+    <rect x="910" y="744" width="474" height="12" rx="6" fill="#e2e8f0" opacity="0.85"/>
+    <rect x="910" y="768" width="430" height="12" rx="6" fill="#e2e8f0" opacity="0.7"/>
+    <rect x="910" y="792" width="452" height="12" rx="6" fill="#e2e8f0" opacity="0.55"/>
+    <rect x="910" y="816" width="360" height="12" rx="6" fill="#e2e8f0" opacity="0.4"/>
+  </g>
+</svg>
