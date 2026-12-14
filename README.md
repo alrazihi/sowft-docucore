@@ -81,6 +81,11 @@ Implemented today:
   confidence plus validation failures, optionally auto-creating
   review tasks (`AUTO_CREATE_REVIEW_TASKS=true`); thresholds via
   `OCR_REVIEW_MIN_CONFIDENCE` / `OCR_REVIEW_MIN_FIELD_CONFIDENCE`.
+- **Hot-folder ingestion** — set `HOT_FOLDER_DIR` and dropped
+  documents are OCR'd automatically once stable (never partially
+  copied), validated/routed/registered like uploads, then moved to
+  `done/` or `error/` with a run log at
+  `GET /api/v1/hot-folder/status`.
 - **Structured field handling** — documents carry metadata, tags and
   `docType` categorization; corrections target named fields
   (e.g. `field_total`) with original-vs-corrected values preserved.

@@ -17,6 +17,7 @@ const { preprocessImageBuffer } = require("./src/modules/ocr-processing/preproce
 const { rasterizePdfPages, pdfPageCount } = require("./src/modules/ocr-processing/pdf-raster");
 const duplicatesModule = require("./src/modules/document-repository/duplicates");
 const fieldValidationModule = require("./src/modules/ocr-processing/field-validation");
+const { createHotFolderService } = require("./src/modules/ingestion/hot-folder");
 const reviewWorkflowModule = require("./src/modules/review-workstation/workflow");
 const { applyPostProcessing, extractEntities } = require("./src/modules/ocr-processing/postprocess");
 const { detectTextZones } = require("./src/modules/ocr-processing/zone-detect");
@@ -522,6 +523,64 @@ function maybeCreateReviewTask(documentId, routing) {
   }
 }
 
+const HOT_FOLDER_MIME_TYPES = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".tiff": "image/tiff", ".bmp": "image/bmp", ".pdf": "application/pdf" };
+
+/**
+ * OCR one hot-folder file through the same pipeline as POST /ocr
+ * (format/size/content checks, embedded-or-raster PDF handling,
+ * Bulk 2 duplicate fingerprinting, Bulk 3 validation + routing,
+ * document registration). Throws on validation/OCR failure so the
+ * hot-folder service files the document under error/.
+ */
+async function ocrHotFolderFile(filePath) {
+  const ext = path.extname(filePath).toLowerCase();
+  const file = { originalname: path.basename(filePath), mimetype: HOT_FOLDER_MIME_TYPES[ext] || "application/octet-stream", path: filePath, size: fs.statSync(filePath).size };
+  const formatError = validateImageFormat(file);
+  if (formatError) throw new Error(formatError);
+  const sizeError = validateFileSize(file);
+  if (sizeError) throw new Error(sizeError);
+  const contentError = await validateImageContent(filePath);
+  if (contentError) throw new Error(contentError);
+  const lang = process.env.HOT_FOLDER_LANG || "eng";
+  const langError = validateLanguage(lang);
+  if (langError) throw new Error(langError);
+  const title = path.basename(filePath);
+  if (ext === ".pdf") {
+    const { response, metricConfidence } = await ocrPdf(filePath, lang, {}, {}, {}, null);
+    const dup = ocrDuplicates(filePath, response.text);
+    const { validation, routing } = attachValidation(response, { confidence: response.ocrMode === "raster" ? metricConfidence : null });
+    const registered = await registerOcrDocument({ title, lang, confidence: metricConfidence, text: response.text, docType: "ocr-pdf", metadata: { source: "hot-folder", pages: response.pages, ocrMode: response.ocrMode, ...validationMetadata(validation, routing) }, fingerprint: dup.fingerprint });
+    const taskId = maybeCreateReviewTask(registered && registered.id, routing);
+    if (taskId) routing.reviewTaskId = taskId;
+    return { text: response.text, confidence: metricConfidence, route: routing.route, validationValid: validation.valid, duplicates: dup.duplicates.length };
+  }
+  const pre = await preprocessImageWithInfo(filePath, {});
+  const result = await runOcr(pre.buffer, lang, null);
+  const response = buildOcrResponse(result, lang, {}, {}, { steps: pre.steps, skewAngle: pre.skewAngle });
+  const dup = ocrDuplicates(filePath, response.text);
+  const { validation, routing } = attachValidation(response, { confidence: response.confidence });
+  const registered = await registerOcrDocument({ title, lang, confidence: response.confidence, text: response.text, docType: "ocr-image", metadata: { source: "hot-folder", ...validationMetadata(validation, routing) }, fingerprint: dup.fingerprint });
+  const taskId = maybeCreateReviewTask(registered && registered.id, routing);
+  if (taskId) routing.reviewTaskId = taskId;
+  return { text: response.text, confidence: response.confidence, route: routing.route, validationValid: validation.valid, duplicates: dup.duplicates.length };
+}
+
+let hotFolderService = null;
+
+/** Singleton hot-folder service when HOT_FOLDER_DIR is configured, else null. */
+function getHotFolderService() {
+  if (hotFolderService) return hotFolderService;
+  const directory = process.env.HOT_FOLDER_DIR;
+  if (!directory) return null;
+  hotFolderService = createHotFolderService({
+    directory,
+    pollIntervalMs: parseInt(process.env.HOT_FOLDER_POLL_MS || "2000", 10),
+    stableMs: parseInt(process.env.HOT_FOLDER_STABLE_MS || "3000", 10),
+    ocrFile: ocrHotFolderFile,
+  });
+  return hotFolderService;
+}
+
 async function preprocessImageWithInfo(imagePath, options = {}) {
   return preprocessImageBuffer(fs.readFileSync(imagePath), options);
 }
@@ -646,7 +705,20 @@ async function ocrPdf(filePath, lang, arabicOptions, postOptions, preprocessOpti
   return { response, metricConfidence: meanConfidence, words: allWords };
 }
 
-const api = { runOcr, extractPdfText, repairPdfXref, getScheduler, buildOcrResponse, ocrPdf, rasterizePdfPages, pdfPageCount, preprocessImage, preprocessImageWithInfo, preprocessImageBuffer, applyPostProcessing, extractEntities, detectTextZones, zonesModule, paddleModule, formTemplatesModule, fieldValidationModule, ocrMetrics, requestUsage, validateProductionSecrets, registerOcrDocument, userStore };
+const api = { runOcr, extractPdfText, repairPdfXref, getScheduler, buildOcrResponse, ocrPdf, rasterizePdfPages, pdfPageCount, preprocessImage, preprocessImageWithInfo, preprocessImageBuffer, applyPostProcessing, extractEntities, detectTextZones, zonesModule, paddleModule, formTemplatesModule, fieldValidationModule, ocrHotFolderFile, getHotFolderService, ocrMetrics, requestUsage, validateProductionSecrets, registerOcrDocument, userStore };
+
+app.get("/api/v1/hot-folder/status", (req, res) => {
+  const service = getHotFolderService();
+  if (!service) return res.json({ enabled: false, running: false });
+  return res.json({ enabled: true, ...service.status() });
+});
+
+app.post("/api/v1/hot-folder/scan", async (req, res) => {
+  const service = getHotFolderService();
+  if (!service) return res.status(404).json({ error: "Hot folder is not configured (set HOT_FOLDER_DIR)" });
+  const summary = await service.scanOnce();
+  return res.json({ summary, status: service.status() });
+});
 
 // Optional local-dev convenience: when UI_DEV_API_KEY is set, seed this
 // browser's API key (localStorage "sowftApiKey", read by js/api.js) so a
@@ -1944,5 +2016,11 @@ if (require.main === module) {
   }
   httpServer = app.listen(PORT, () => {
     console.log(`OCR service running on http://localhost:${PORT}`);
+    const hotFolder = getHotFolderService();
+    if (hotFolder) {
+      hotFolder.start();
+      const s = hotFolder.status();
+      console.log(`Hot folder watching ${s.directory} (poll ${s.pollIntervalMs}ms, stable ${s.stableMs}ms, done: ${s.doneDir}, error: ${s.errorDir})`);
+    }
   });
 }

@@ -50,7 +50,16 @@ product can actually do today.
 4. **Manual upload bottlenecks.** Staff drag files into the UI.
    → **Bulk 4: hot-folder ingestion** — watch a directory, wait for
    stable files, OCR + route them, move processed files to done/
-   error folders with a run log. **Next candidate.**
+   error folders with a run log.
+   **Shipped:** `src/modules/ingestion/hot-folder.js` polls
+   `HOT_FOLDER_DIR` (default entry point only), waits for each file
+   to stabilise (size/mtime unchanged across polls for
+   `HOT_FOLDER_STABLE_MS`), OCRs it through the normal pipeline
+   (duplicates, validation/routing, registration), then moves it to
+   `done/` or `error/` (collisions suffixed) with a run log exposed
+   at `GET /api/v1/hot-folder/status` (+ `POST …/scan`). Distinct
+   from the ingestion pipeline's `FolderWatcher` adapter, which
+   performs no OCR. **Next candidate is Bulk 5.**
 
 5. **Results die in the app.** Finance needs CSV/Excel/XML in the
    accounting system. → **Bulk 5: accounting export** — mapped
@@ -86,8 +95,8 @@ product can actually do today.
 | 1 | Scanned multi-page PDF OCR | Shipped |
 | 2 | Duplicate detection | Shipped |
 | 3 | Cross-field validation + confidence routing | Shipped |
-| 4 | Hot-folder ingestion | Next candidate |
-| 5 | Accounting export (CSV/XLSX/XML) | Proposed |
+| 4 | Hot-folder ingestion | Shipped |
+| 5 | Accounting export (CSV/XLSX/XML) | Next candidate |
 | 6 | Full-text search | Proposed |
 | 7 | Mailbox (IMAP) ingestion | Proposed |
 | 8 | Per-tenant quotas/metering | Proposed |

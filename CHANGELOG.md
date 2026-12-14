@@ -8,6 +8,29 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Bulk 4 — hot-folder ingestion**
+  (`src/modules/ingestion/hot-folder.js`, wired in `app.js`):
+  setting `HOT_FOLDER_DIR` starts a polling watcher on the default
+  entry point. Each dropped document (png/jpg/tiff/bmp/pdf) is
+  processed only once stable — size and mtime unchanged across
+  consecutive polls for `HOT_FOLDER_STABLE_MS` (default 3000) — so
+  partially-copied scans are never OCR'd; temp/partial files
+  (`.tmp`, `.crdownload`, `~`, dotfiles) are ignored. Files run
+  through the full OCR pipeline (`ocrHotFolderFile`: format/size/
+  content checks, embedded-or-raster PDFs, Bulk 2 duplicate
+  fingerprinting, Bulk 3 validation + routing, document
+  registration with `metadata.source = "hot-folder"`, optional
+  review-task creation), then move to `done/` on success or
+  `error/` on failure (name collisions suffixed `-1`, `-2`, …,
+  never overwritten). A capped in-memory run log (file, status,
+  confidence, route, validation outcome, duration, error) backs
+  `GET /api/v1/hot-folder/status` and a manual
+  `POST /api/v1/hot-folder/scan`; both report `enabled: false` /
+  404 when unconfigured. Tunables: `HOT_FOLDER_POLL_MS` (2000),
+  `HOT_FOLDER_STABLE_MS` (3000), `HOT_FOLDER_LANG` (eng). Distinct
+  from the ingestion pipeline's chokidar `FolderWatcher` adapter,
+  which performs no OCR; both stay live. Tests:
+  `tests/hot-folder.test.js`.
 - **Bulk 3 — cross-field validation + confidence routing**
   (`src/modules/ocr-processing/field-validation.js`): every OCR
   response (`/ocr` image/PDF/zones, `/ocr/batch`, `/ocr/form-extract`)
