@@ -38,6 +38,25 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   choice, and a PWA shell (web app manifest, SVG icon, network-first
   service worker caching only static UI assets). Tests:
   `tests/enterprise-features.test.js` (29 tests).
+- **Modular entry-point parity (`app.modular.js`)** — the alternate
+  entry point previously served no UI and none of the local-account
+  auth surface, so login and README-documented flows could not run
+  against it. It now serves the bundled UI (`public/ui` static +
+  SPA fallback + `/js/dev-seed.js`), the full `/auth/*` surface
+  (config with password policy, login/register/me/logout, session
+  inventory) with the same per-user `sk_` key → RBAC env-key
+  translation and loopback dev-key shim (both registered before the
+  `/api/v1` routers mount), the ops probes (`/health/live`,
+  `/health/ready`, `/version`), `/api/v1/metrics`,
+  `/api/v1/metrics/prometheus`, `/api/v1/usage` and
+  `/api/v1/engines/health`, request-id tracing, and PUT/DELETE CORS
+  methods; its `/api/v1/ocr` handler now records OCR metrics
+  (validation failures excluded), shutdown flips the readiness
+  draining flag, and production startup refuses missing/placeholder
+  secrets identically to `app.js`. Remaining intentional differences:
+  modular-pipeline processing (no resident Tesseract workers to
+  report), in-memory persistence, and legacy `/ocr` + `/text/*`
+  routes staying on `app.js`. Tests: `tests/modular-parity.test.js`.
 - **OCR zones, pre-processing and post-processing** (`src/modules/ocr-processing/`):
   per-request `preprocess` options (deskew, rotate, Otsu/manual
   threshold, invert, median denoise, trim, resize/upscale) and

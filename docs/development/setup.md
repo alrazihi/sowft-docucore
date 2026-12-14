@@ -95,8 +95,13 @@ only and scanned images go through the existing `/ocr` endpoints.
 ## Alternate entry point
 
 `app.modular.js` (port 5001) is a non-default wiring of the modular
-pipeline. It is not started by `npm start`. See
-`docs/architecture/application-structure.md`.
+pipeline. It is not started by `npm start`. It serves the same
+bundled UI and local-account auth surface as `app.js` (login,
+per-user key → RBAC translation, dev-key shim) plus the same
+health/version/metrics probes, and refuses to start in production
+with missing/placeholder secrets exactly like the default entry
+point; the legacy `/ocr` and `/text/*` routes remain `app.js`-only.
+See `docs/architecture/application-structure.md`.
 
 ## Docker
 
