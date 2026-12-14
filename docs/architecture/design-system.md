@@ -65,6 +65,10 @@ Spacing: `--space-1..6` (4..24px).
 - `.overlay` + `.modal` (centered, max 560px, scrollable body)
 - `.drawer` (right side, 420px, full height)
 - `.tooltip` (absolute, pointer-events: none)
+- `.scan-overlay` + `.scan-panel` (mobile camera scan dialog from
+  `mobile-scan.js`: full-screen dimmed backdrop, panel capped at
+  `min(560px, 100%)`, `.scan-stage` video/preview, `.scan-controls`
+  button row; opening it adds `body.scan-open` to lock scroll)
 
 ### 3.5 Toast
 - `.toasts` fixed bottom-right, `.toast` with left border color by type
@@ -106,6 +110,27 @@ DS.pagination({ total, page, pageSize, onChange });
 
 - `< 900px`: sidebar becomes off-canvas drawer (`.nav-open` class)
 - `< 560px`: content padding reduced, search hidden, grids collapse to 1 column
+- Header row at narrow widths: text-bearing controls stay on one line
+  (`#apiKeyBtn` is `white-space: nowrap; flex-shrink: 0` — the global
+  `.btn` wrap rule is for OCR Studio button rows), the search field
+  (`flex: 1; min-width: 0`) absorbs shrinking, `#workspaceSelect`
+  uses `width: auto` (the shared input rule's `width: 100%` would
+  expand it past its flex base size and push the user chip out) and
+  is hidden below 560px, and `.btn.icon` buttons are a real 34px box
+  (not the 18px SVG `.icon` size). Pinned by `tests/ui-responsive.test.js`
+  and verified with CDP probes at 1400–360px (no document overflow).
+- Long unspaced strings (endpoint paths joined with `, `, pip
+  commands): `code` and card text use `overflow-wrap: anywhere`;
+  `pre` scrolls horizontally (`overflow-x: auto; max-width: 100%`).
+
+### 5.1 Mobile camera scanning
+
+- Entry points: **Scan with camera** in Document Inbox and OCR Studio
+  (`public/ui/js/mobile-scan.js`, `global.MobileScan`); image-only
+  Zone Template inputs use `capture="environment"` for the native
+  picker. Behaviour, secure-context requirement and fallbacks are
+  documented in `docs/architecture/ui-api-mapping.md` §3.6; tests in
+  `tests/ui-mobile-scan.test.js`.
 
 ---
 

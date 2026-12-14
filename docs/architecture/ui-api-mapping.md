@@ -14,6 +14,8 @@ For unavailable screens: documents the required API contract.
 | Overview | Load v1 health | `/api/v1/health` | GET | — | `status`, `service`, `mode`, `timestamp` |
 | Document Inbox | Single file OCR | `/ocr` | POST | FormData: `file`, `lang`, opt-in flags | `text`, `language`, `confidence`, `words`, `warning`, `containsArabic`, `direction`, `normalizedText`, `morphologicalHints` |
 | Document Inbox | Bulk OCR (≤10) | `/ocr/batch` | POST | FormData: `files[]`, `lang`, opt-in flags | `{ results: [...], processed: n }` |
+| Document Inbox | Scan document with phone camera | — (client capture, then `/ocr`) | — | captured PNG `File` (`scan-YYYYMMDD-HHMMSS.png`, ≤1920px wide) | same as Single file OCR |
+| OCR Studio | Scan document with phone camera | — (client capture → `UIStore.setLastFile`, preview + OCR as usual) | — | captured PNG `File` | preview image; OCR via the studio run button |
 | OCR Studio | Arabic text analyze | `/text/arabic/analyze` | POST | text/plain body, query params | `normalizedText`, `wordFrequency[]`, `morphologicalHints`, `summary`, `complexity` |
 | OCR Studio | Arabic text normalize | `/text/arabic/normalize` | POST | text/plain body, query params | `normalizedText`, `wordFrequency[]`, `direction`, `containsArabic`, etc. |
 | OCR Studio | French text analyze | `/text/french/analyze` | POST | text/plain body, `accentMode` query | `normalizedText`, `tokens`, `wordFrequency[]` |
@@ -102,6 +104,53 @@ const res = await API.postJson("/api/v1/webhooks/register", { url: "https://..."
 // List deliveries
 const res = await API.get("/api/v1/webhooks/endpoints/:id/deliveries");
 ```
+
+### 3.6 Mobile camera scanning (`mobile-scan.js`)
+
+`public/ui/js/mobile-scan.js` (loaded after `store.js`, before the
+screens) exposes `global.MobileScan = { isSupported, openCamera,
+captureFrame, scanFileName, MAX_WIDTH }`. **Scan with camera** buttons
+in the Document Inbox (`inbox.js`) and OCR Studio (`ocr-studio.js`)
+call `MobileScan.openCamera(onCapture)`; the captured photo is handed
+back as a regular `File`, so no backend endpoint or contract changes:
+
+- Inbox: `state.files = [file]` → the existing `uploadAll()` →
+  `POST /ocr` (single-file path).
+- OCR Studio: `UIStore.setLastFile(file)`, previous result cleared,
+  screen re-renders with the scanned image in the viewer.
+
+Capture behaviour:
+
+- Live rear camera first (`facingMode: { ideal: "environment" }`,
+  ideal 1920×1440, no audio), with **Switch camera** and a **Torch**
+  toggle shown only when the track reports `torch` capability.
+- Capture draws the current video frame to a canvas capped at
+  `MAX_WIDTH = 1920` px and encodes **PNG** — this also avoids phone
+  HEIC/HEIF photos, which the sharp-based backend may not decode.
+  The user then reviews the still (**Use photo** / **Retake**)
+  before anything is uploaded. Object URLs are revoked on retake.
+- File name: `scan-YYYYMMDD-HHMMSS.png`.
+
+Secure-context requirement and fallbacks:
+
+- `getUserMedia` requires a **secure context** (`https://…` or
+  `http://localhost`). `MobileScan.isSupported()` checks
+  `navigator.mediaDevices.getUserMedia` + `window.isSecureContext`;
+  when unavailable the buttons explain this and direct the user to
+  the file picker. Permission denial shows the same guidance inside
+  the overlay (camera tracks are always stopped on cancel/use/Esc).
+- Native fallback: the image-only inputs in Zone Templates
+  (`ftDetectFile`, `ftExtractFile`) carry `capture="environment"`, so
+  mobile browsers offer the camera directly in the picker. The Inbox
+  input accepts PDF as well, so it intentionally has no `capture`
+  attribute (mobile pickers still offer photo capture there).
+
+Styling lives in `design-system.css` (`.scan-overlay`, `.scan-panel`,
+`.scan-stage`, `.scan-controls`; `body.scan-open` locks scroll).
+Tests: `tests/ui-mobile-scan.test.js` (wiring + helpers); the flow
+was also verified end-to-end in headless Edge with a fake camera
+device at a 390px viewport (Inbox: capture → OCR `done`; OCR Studio:
+preview loaded at 1920px).
 
 ---
 

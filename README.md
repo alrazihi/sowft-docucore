@@ -44,6 +44,14 @@ Implemented today:
   Arabic/French text normalization and analysis endpoints.
 - **Document ingestion** — single and batch upload (up to 10 files),
   PDF text extraction, document registration via API.
+- **Phone camera scanning (bundled UI)** — Document Inbox and OCR
+  Studio can scan a document directly with the rear camera (live
+  capture with retake/use review, uploaded as PNG through the normal
+  OCR flow); image-only template inputs offer the native camera
+  picker on mobile. Live capture requires a secure context (HTTPS or
+  `localhost`). See
+  [Mobile camera scanning](docs/architecture/ui-api-mapping.md#36-mobile-camera-scanning-mobile-scanjs)
+  and [Using the UI from a phone](docs/development/setup.md#using-the-ui-from-a-phone).
 - **Text extraction** — OCR text with confidence and word counts;
   PDF page text.
 - **Structured field handling** — documents carry metadata, tags and
