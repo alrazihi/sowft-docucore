@@ -75,6 +75,7 @@
               <button class="btn sm" id="zoomFit" title="Fit to page">Fit</button>
               <button class="btn sm" id="zoomIn" title="Zoom in">+</button>
               <button class="btn sm" id="rotate" title="Rotate 90°">⟳</button>
+              <button class="btn sm" id="scanBtn" title="Scan a document with your camera (phone)">Scan</button>
             </span>
           </div>
           <div class="card-body" id="viewer" style="flex: 1; display: flex; align-items: center; justify-content: center; overflow: auto; background: var(--surface-2); position: relative;">
@@ -350,6 +351,8 @@
     document.getElementById("zoomOut").addEventListener("click", () => setZoom(Math.max(0.25, state.zoom - 0.25)));
     document.getElementById("zoomFit").addEventListener("click", () => setZoom(1));
     document.getElementById("rotate").addEventListener("click", () => setRotation((state.rotation + 90) % 360));
+    const scanBtn = document.getElementById("scanBtn");
+    if (scanBtn) scanBtn.addEventListener("click", scanFromCamera);
 
     document.getElementById("editedText").addEventListener("input", (e) => {
       state.editedText = e.target.value;
@@ -603,6 +606,19 @@
     const img = document.getElementById("previewImg");
     if (img) {
       img.style.transform = `scale(${state.zoom}) rotate(${state.rotation}deg)`;
+    }
+  }
+
+  function scanFromCamera() {
+    const started = global.MobileScan && global.MobileScan.openCamera((file) => {
+      UIStore.setLastFile(file);
+      if (typeof UIStore.setLastResult === "function") UIStore.setLastResult(null);
+      state.extractedText = "";
+      state.editedText = "";
+      render();
+    }, { title: "Scan document for OCR Studio" });
+    if (!started && global.DS && global.DS.toast) {
+      global.DS.toast({ type: "error", message: "Live camera scanning needs HTTPS/localhost in a supporting browser — upload a photo from the Document Inbox instead (the phone picker offers the camera)." });
     }
   }
 

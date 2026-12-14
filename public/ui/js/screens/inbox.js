@@ -24,9 +24,11 @@
         <div class="card-header">Document Inbox</div>
         <div class="card-body">
           <div id="dropZone" class="drop-zone">
-            <p class="mb-2">Drag &amp; drop files here, or click to browse</p>
+            <p class="mb-2">Drag &amp; drop files here, click to browse, or scan with your phone camera</p>
             <input type="file" id="fileInput" multiple class="d-none" accept=".png,.jpg,.jpeg,.tiff,.bmp,.pdf">
             <label class="btn btn-primary" for="fileInput">Select files</label>
+            <button type="button" class="btn" id="scanBtn">Scan with camera</button>
+            <div id="scanError" class="mt-2"></div>
           </div>
           <div id="inboxFiles" class="mt-4"></div>
         </div>
@@ -49,6 +51,21 @@
       renderFiles();
       uploadAll();
     });
+
+    const scanBtn = document.getElementById("scanBtn");
+    if (scanBtn) {
+      scanBtn.addEventListener("click", () => {
+        const errEl = document.getElementById("scanError");
+        const started = global.MobileScan && global.MobileScan.openCamera((file) => {
+          state.files = [file];
+          renderFiles();
+          uploadAll();
+        }, { title: "Scan document" });
+        if (!started && errEl) {
+          errEl.innerHTML = `<div class="alert error">Live camera scanning needs a secure context (HTTPS or localhost) in a supporting browser. Use “Select files” — on a phone the picker offers the camera directly.</div>`;
+        }
+      });
+    }
   }
 
   function renderFiles() {

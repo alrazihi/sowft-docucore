@@ -83,6 +83,18 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   matched predefined template from the OCR text. CLI check:
   `node scripts/seed-algerian-templates.js`. Tests:
   `tests/algerian-templates.test.js`.
+- **Phone camera scanning** — **Scan with camera** buttons in the
+  Document Inbox and OCR Studio (`public/ui/js/mobile-scan.js`): live
+  rear-camera capture via `getUserMedia` (secure contexts only) with
+  switch-camera/torch, capture → retake/use review, frame encoded to
+  PNG (max 1920px wide, which also sidesteps phone HEIC photos) and
+  fed into the existing upload/OCR flow as a normal file. Image-only
+  template inputs carry `capture="environment"` so mobile file
+  pickers offer the camera natively; without live capture support the
+  UI explains the HTTPS/localhost requirement and falls back to the
+  file picker. Verified end-to-end with a fake camera device at a
+  390px phone viewport (capture → OCR done in Inbox, preview loaded
+  in OCR Studio). Tests: `tests/ui-mobile-scan.test.js`.
 
 ### Fixed
 

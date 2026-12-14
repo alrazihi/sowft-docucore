@@ -84,7 +84,7 @@
           <h6>1 · Detect fields from a sample document</h6>
           <div class="mb-2">
             <label class="label">Sample image
-              <input class="input" id="ftDetectFile" type="file" accept=".png,.jpg,.jpeg,.tiff,.bmp">
+              <input class="input" id="ftDetectFile" type="file" accept=".png,.jpg,.jpeg,.tiff,.bmp" capture="environment">
             </label>
           </div>
           <div class="mb-2">
@@ -115,7 +115,7 @@
           <h6 class="mt-3">4 · Extract values with a template</h6>
           <div class="mb-2">
             <label class="label">Document image
-              <input class="input" id="ftExtractFile" type="file" accept=".png,.jpg,.jpeg,.tiff,.bmp">
+              <input class="input" id="ftExtractFile" type="file" accept=".png,.jpg,.jpeg,.tiff,.bmp" capture="environment">
             </label>
           </div>
           <div class="mb-2">

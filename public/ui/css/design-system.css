@@ -411,6 +411,28 @@ pre { max-width: 100%; overflow-x: auto; }
 .dropdown-item { padding: 9px 11px; border-radius: var(--radius-sm); cursor: pointer; display: flex; gap: 9px; align-items: center; font-size: 13px; }
 .dropdown-item:hover { background: var(--surface-2); }
 
+/* ---------- Mobile camera scan ---------- */
+body.scan-open { overflow: hidden; }
+.scan-overlay {
+  position: fixed; inset: 0; z-index: 200;
+  background: rgba(8, 12, 24, 0.88);
+  display: flex; align-items: center; justify-content: center;
+  padding: 12px; overflow-y: auto;
+}
+.scan-panel {
+  width: min(560px, 100%); max-height: 100%;
+  display: flex; flex-direction: column; gap: 10px;
+  background: var(--surface); border-radius: var(--radius-md);
+  padding: 14px; box-shadow: var(--shadow-md);
+}
+.scan-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.scan-stage { background: #000; border-radius: var(--radius-sm); overflow: hidden; }
+.scan-stage video, .scan-stage img {
+  display: block; width: 100%; max-height: 62vh; object-fit: contain; background: #000;
+}
+.scan-hint { margin: 0; }
+.scan-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
+
 /* ---------- Auth (login/register) ---------- */
 body.auth-route .ds-sidebar,
 body.auth-route .ds-header { display: none; }
