@@ -18,6 +18,9 @@ const { detectTextZones } = require("./src/modules/ocr-processing/zone-detect");
 const zonesModule = require("./src/modules/ocr-processing/zones");
 const paddleModule = require("./src/modules/ocr-processing/paddle");
 const formTemplatesModule = require("./src/modules/ocr-processing/form-templates");
+const { createOcrMetrics } = require("./src/modules/ocr-processing/metrics");
+const ocrMetrics = createOcrMetrics();
+const busyLangs = new Set();
 const { isBmp, decodeBmpToPng } = require("./src/modules/ocr-processing/bmp");
 const { createUserStore } = require("./src/modules/auth/user-store");
 const userStore = createUserStore();
@@ -365,16 +368,51 @@ async function runOcr(buffer, lang = "eng", psm = null) {
   // scheduler purely for lifecycle/termination.)
   const prev = workerChains.get(lang) || Promise.resolve();
   const job = prev.catch(() => {}).then(async () => {
-    const want = psm == null ? "3" : String(psm);
-    if (workerPsm.get(lang) !== want && typeof worker.setParameters === "function") {
-      await worker.setParameters({ tessedit_pageseg_mode: want });
-      workerPsm.set(lang, want);
+    busyLangs.add(lang);
+    try {
+      const want = psm == null ? "3" : String(psm);
+      if (workerPsm.get(lang) !== want && typeof worker.setParameters === "function") {
+        await worker.setParameters({ tessedit_pageseg_mode: want });
+        workerPsm.set(lang, want);
+      }
+      return await worker.recognize(buffer);
+    } finally {
+      busyLangs.delete(lang);
     }
-    return worker.recognize(buffer);
   });
   workerChains.set(lang, job.catch(() => {}));
   const { data } = await withTimeout(job, OCR_TIMEOUT_MS);
   return data;
+}
+
+/**
+ * Register a completed OCR job as a document in the default tenant
+ * so /api/v1/documents stats and the Overview activity feed reflect
+ * real usage. Best-effort: failures are logged, never break OCR.
+ */
+async function registerOcrDocument({ title, lang, confidence, text, docType = "document", metadata = {} }) {
+  try {
+    const repository = documentRepoModule.repository;
+    if (!repository.getTenant("default")) {
+      await repository.createTenant({ id: "default", name: "Default" });
+    }
+    await repository.registerDocument({
+      tenantId: "default",
+      title: title || "Untitled OCR document",
+      docType,
+      ocrStatus: "indexed",
+      extractedText: text ? String(text).slice(0, 5000) : null,
+      metadata: {
+        source: "ocr",
+        lang: lang || "eng",
+        ...(Number.isFinite(confidence) ? { confidence } : {}),
+        ...metadata,
+      },
+      createdBy: "ui-ocr",
+    });
+  } catch (err) {
+    console.warn("Failed to register OCR document:", err.message);
+  }
 }
 
 async function preprocessImageWithInfo(imagePath, options = {}) {
@@ -429,7 +467,7 @@ function buildOcrResponse(result, lang, arabicOptions = {}, postOptions = {}, pr
   return response;
 }
 
-const api = { runOcr, extractPdfText, repairPdfXref, getScheduler, buildOcrResponse, preprocessImage, preprocessImageWithInfo, preprocessImageBuffer, applyPostProcessing, extractEntities, detectTextZones, zonesModule, paddleModule, formTemplatesModule, userStore };
+const api = { runOcr, extractPdfText, repairPdfXref, getScheduler, buildOcrResponse, preprocessImage, preprocessImageWithInfo, preprocessImageBuffer, applyPostProcessing, extractEntities, detectTextZones, zonesModule, paddleModule, formTemplatesModule, ocrMetrics, registerOcrDocument, userStore };
 
 // Optional local-dev convenience: when UI_DEV_API_KEY is set, seed this
 // browser's API key (localStorage "sowftApiKey", read by js/api.js) so a
@@ -484,7 +522,9 @@ app.get("/api", (req, res) => {
   res.json({
     service: "multilingual-ocr-service",
     status: "running",
-    endpoints: ["/health", "/api/v1/health", "/ocr", "/ocr/batch", "/ocr/zones/detect", "/ocr/form-extract", "/api/v1/paddle/status", "/api/v1/form-templates", "/api/v1/form-templates/detect", "/auth/config", "/auth/login", "/auth/register", "/auth/me", "/auth/logout", "/api/v1/ocr/zone-sets", "/text/arabic/normalize", "/text/arabic/analyze", "/text/french/normalize", "/text/french/analyze"],
+    version: "v1",
+    mode: "default",
+    endpoints: ["/health", "/api/v1/health", "/api/v1/metrics", "/api/v1/engines/health", "/ocr", "/ocr/batch", "/ocr/zones/detect", "/ocr/form-extract", "/api/v1/paddle/status", "/api/v1/form-templates", "/api/v1/form-templates/detect", "/auth/config", "/auth/login", "/auth/register", "/auth/me", "/auth/logout", "/api/v1/ocr/zone-sets", "/text/arabic/normalize", "/text/arabic/analyze", "/text/french/normalize", "/text/french/analyze"],
     supportedLanguages: VALID_LANGUAGES,
     maxFileSize: `${MAX_FILE_SIZE / 1024 / 1024}MB`,
   });
@@ -495,7 +535,7 @@ app.get("/health", (req, res) => {
 });
 
 app.get("/api/v1/health", (req, res) => {
-  res.json({ status: "ok", service: "multilingual-ocr-service", mode: "legacy", timestamp: new Date().toISOString() });
+  res.json({ status: "ok", service: "multilingual-ocr-service", version: "v1", mode: "default", timestamp: new Date().toISOString() });
 });
 
 function httpError(status, message) {
@@ -580,6 +620,7 @@ app.post("/ocr", uploadLimiter, upload.single("file"), async (req, res) => {
     return res.status(parseErr.status || 400).json({ error: parseErr.message });
   }
 
+  const jobToken = ocrMetrics.begin();
   try {
     const ext = path.extname(req.file.originalname).toLowerCase();
     if (ext === ".pdf") {
@@ -590,6 +631,8 @@ app.post("/ocr", uploadLimiter, upload.single("file"), async (req, res) => {
       const fakeResult = { text: pdfText, confidence: 0, words: [] };
       const response = api.buildOcrResponse(fakeResult, lang, arabicOptions, postOptions);
       response.pages = 1;
+      ocrMetrics.success(jobToken, null);
+      await registerOcrDocument({ title: req.file.originalname, lang, confidence: null, text: response.text, docType: "ocr-pdf" });
       res.json(response);
     } else if (zoneRequest) {
       const fileBuffer = fs.readFileSync(req.file.path);
@@ -632,17 +675,23 @@ app.post("/ocr", uploadLimiter, upload.single("file"), async (req, res) => {
       full.words = zoneResults.reduce((sum, z) => sum + (z.words || 0), 0);
       full.text = assembled;
       full.zones = zoneResults;
+      ocrMetrics.success(jobToken, meanConfidence);
+      await registerOcrDocument({ title: req.file.originalname, lang, confidence: Math.round(meanConfidence * 10) / 10, text: assembled, docType: "ocr-image", metadata: { zones: zoneResults.length } });
       res.json(full);
     } else {
       const pre = await api.preprocessImageWithInfo(req.file.path, preprocessOptions);
       const result = await api.runOcr(pre.buffer, lang, psm);
-      res.json(api.buildOcrResponse(result, lang, arabicOptions, postOptions, {
+      const response = api.buildOcrResponse(result, lang, arabicOptions, postOptions, {
         steps: pre.steps,
         skewAngle: pre.skewAngle,
         ...(psm != null ? { psm } : {}),
-      }));
+      });
+      ocrMetrics.success(jobToken, response.confidence);
+      await registerOcrDocument({ title: req.file.originalname, lang, confidence: response.confidence, text: response.text, docType: "ocr-image" });
+      res.json(response);
     }
   } catch (err) {
+    ocrMetrics.failure(jobToken, err);
     console.error("OCR error:", err.message);
     if (err.status) {
       res.status(err.status).json({ error: err.message });
@@ -709,8 +758,10 @@ app.post("/ocr/batch", uploadLimiter, upload.array("files", 10), async (req, res
   const results = [];
 
   for (const file of req.files) {
+    const jobToken = ocrMetrics.begin();
     const formatError = validateImageFormat(file);
     if (formatError) {
+      ocrMetrics.failure(jobToken, new Error(formatError));
       results.push({ file: file.originalname, error: formatError });
       if (fs.existsSync(file.path)) fs.unlinkSync(file.path);
       continue;
@@ -718,6 +769,7 @@ app.post("/ocr/batch", uploadLimiter, upload.array("files", 10), async (req, res
 
     const sizeError = validateFileSize(file);
     if (sizeError) {
+      ocrMetrics.failure(jobToken, new Error(sizeError));
       results.push({ file: file.originalname, error: sizeError });
       if (fs.existsSync(file.path)) fs.unlinkSync(file.path);
       continue;
@@ -725,6 +777,7 @@ app.post("/ocr/batch", uploadLimiter, upload.array("files", 10), async (req, res
 
     const contentError = await validateImageContent(file.path);
     if (contentError) {
+      ocrMetrics.failure(jobToken, new Error(contentError));
       results.push({ file: file.originalname, error: contentError });
       if (fs.existsSync(file.path)) fs.unlinkSync(file.path);
       continue;
@@ -744,8 +797,18 @@ app.post("/ocr/batch", uploadLimiter, upload.array("files", 10), async (req, res
       }
       const response = api.buildOcrResponse(result, lang, arabicOptions, postOptions, processingInfo);
       if (ext === ".pdf") response.pages = 1;
+      ocrMetrics.success(jobToken, ext === ".pdf" ? null : response.confidence);
+      await registerOcrDocument({
+        title: file.originalname,
+        lang,
+        confidence: ext === ".pdf" ? null : response.confidence,
+        text: response.text,
+        docType: ext === ".pdf" ? "ocr-pdf" : "ocr-image",
+        metadata: { source: "ocr-batch" },
+      });
       results.push({ file: file.originalname, ...response });
     } catch (err) {
+      ocrMetrics.failure(jobToken, err);
       console.error("Batch OCR error:", err.message);
       results.push({ file: file.originalname, error: "OCR processing failed" });
     } finally {
@@ -821,6 +884,29 @@ app.delete("/api/v1/ocr/zone-sets/:id", (req, res) => {
 app.get("/api/v1/paddle/status", async (req, res) => {
   const status = await paddleModule.paddleStatus({ refresh: req.query.refresh === "true" });
   res.json(status);
+});
+
+app.get("/api/v1/metrics", (req, res) => {
+  res.json({ ...ocrMetrics.snapshot(), generatedAt: new Date().toISOString() });
+});
+
+app.get("/api/v1/engines/health", async (req, res) => {
+  const paddle = await paddleModule.paddleStatus({ refresh: req.query.refresh === "true" });
+  const loadedLanguages = [...workerPromises.keys()];
+  res.json({
+    tesseract: {
+      engine: "tesseract",
+      workers: loadedLanguages.map((lang) => ({ lang, state: busyLangs.has(lang) ? "busy" : "idle" })),
+      loadedLanguages,
+    },
+    paddleocr: {
+      engine: "paddleocr",
+      available: paddle.available,
+      version: paddle.version || null,
+      python: paddle.python,
+    },
+    generatedAt: new Date().toISOString(),
+  });
 });
 
 app.post("/api/v1/form-templates/detect", uploadLimiter, upload.single("file"), async (req, res) => {
@@ -904,6 +990,7 @@ app.delete("/api/v1/form-templates/:id", (req, res) => {
 app.post("/ocr/form-extract", uploadLimiter, upload.single("file"), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: "No file uploaded" });
   const cleanup = () => { if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path); };
+  let jobToken = null;
   try {
     const formatError = validateImageFormat(req.file);
     if (formatError) { cleanup(); return res.status(400).json({ error: formatError }); }
@@ -946,8 +1033,18 @@ app.post("/ocr/form-extract", uploadLimiter, upload.single("file"), async (req, 
     if (!meta.width || !meta.height) throw new Error("Could not read image dimensions");
     // Full-page OCR on the untouched raster so word boxes stay in
     // template coordinates (no resize/rotate/padding distortion).
+    jobToken = ocrMetrics.begin();
     const result = await api.runOcr(fileBuffer, lang);
     const extracted = paddleModule.extractFields(template, result.words || [], { width: meta.width, height: meta.height });
+    ocrMetrics.success(jobToken, result.confidence || 0);
+    await registerOcrDocument({
+      title: req.file.originalname,
+      lang,
+      confidence: result.confidence || 0,
+      text: result.text || "",
+      docType: "form",
+      metadata: { source: "form-extract", template: template.name },
+    });
     res.json({
       template: { id: template.id || null, name: template.name },
       lang,
@@ -957,6 +1054,7 @@ app.post("/ocr/form-extract", uploadLimiter, upload.single("file"), async (req, 
       fields: extracted.fields,
     });
   } catch (err) {
+    if (jobToken) ocrMetrics.failure(jobToken, err);
     console.error("Form extraction error:", err.message);
     if (err.status) res.status(err.status).json({ error: err.message });
     else if (err.message && err.message.includes("timeout")) res.status(408).json({ error: "OCR processing timed out" });

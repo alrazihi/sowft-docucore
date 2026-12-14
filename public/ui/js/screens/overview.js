@@ -1,7 +1,10 @@
 /**
  * Overview screen — dash-like dashboard.
- * Uses: GET /health, GET /api, GET /api/v1/health
- * All other stats are marked "unavailable (no backend data source)".
+ * Uses: GET /health, GET /api, GET /api/v1/health,
+ * GET /api/v1/documents/stats, GET /api/v1/review-tasks/stats,
+ * GET /api/v1/documents, GET /api/v1/metrics,
+ * GET /api/v1/engines/health. Panels whose fetch fails show an
+ * explicit unavailable note instead of invented numbers.
  */
 (function (global) {
   "use strict";
@@ -19,9 +22,17 @@
       let docStats = null;
       let revStats = null;
       let recentDocs = [];
+      let metrics = null;
+      let engHealth = null;
       try { docStats = await api.get("/api/v1/documents/stats"); } catch (e) { /* no key / no permission */ }
       try { revStats = await api.get("/api/v1/review-tasks/stats"); } catch (e) { /* no key / no permission */ }
-      try { recentDocs = (await api.get("/api/v1/documents?size=5")).items || []; } catch (e) { /* no key / no permission */ }
+      try {
+        // Newest activity last in repository order; show the final five reversed.
+        const all = (await api.get("/api/v1/documents?size=20")).items || [];
+        recentDocs = all.slice(-5).reverse();
+      } catch (e) { /* no key / no permission */ }
+      try { metrics = await api.get("/api/v1/metrics"); } catch (e) { /* metrics unavailable */ }
+      try { engHealth = await api.get("/api/v1/engines/health"); } catch (e) { /* engine health unavailable */ }
 
       const root = document.getElementById("screen-root");
       if (!root) return;
@@ -57,9 +68,14 @@
             <p><strong>Review in progress:</strong> ${revStats ? escapeHtml(revStats.inProgress) : "—"}</p>
             <p><strong>Active legal holds:</strong> ${docStats ? escapeHtml(docStats.activeLegalHolds) : "—"}</p>` : `
             <p class="text-muted small">Live metrics need an API key — use the <strong>API Key</strong> button in the header (key needs <code>document:read</code> / review permissions).</p>`}
+            ${metrics ? `
+            <p><strong>Jobs completed:</strong> ${escapeHtml(metrics.completed)} <span class="text-muted small">(failed: ${escapeHtml(metrics.failed)}, in flight: ${escapeHtml(metrics.inFlight)})</span></p>
+            <p><strong>Average processing time:</strong> ${metrics.avgDurationMs == null ? "—" : `${escapeHtml(metrics.avgDurationMs)} ms`}</p>
+            <p><strong>Mean OCR confidence:</strong> ${metrics.meanConfidence == null ? "—" : `${escapeHtml(metrics.meanConfidence)}%`}</p>
+            <p><strong>Throughput:</strong> ${escapeHtml(metrics.throughputPerMinute)} docs/min <span class="text-muted small">(since service start, uptime ${escapeHtml(metrics.uptimeSeconds)}s)</span></p>` : `
             <p class="text-muted small unavailable-msg mt-2">
               Failed jobs, average processing time, OCR accuracy and throughput: unavailable (no backend data source)
-            </p>
+            </p>`}
           </div>
         </div>
 
@@ -85,12 +101,19 @@
         <div class="card mt-4">
           <div class="card-header">Engine / Worker Health</div>
           <div class="card-body">
+            ${engHealth ? `
+            <p><strong>Tesseract workers:</strong> ${engHealth.tesseract && engHealth.tesseract.workers && engHealth.tesseract.workers.length
+              ? engHealth.tesseract.workers.map((w) => `${escapeHtml(w.lang)} <span class="badge ${w.state === "busy" ? "warn" : "ok"}">${escapeHtml(w.state)}</span>`).join(" ")
+              : `<span class="text-muted">none loaded yet — run an OCR job</span>`}</p>
+            <p><strong>PaddleOCR:</strong> ${engHealth.paddleocr && engHealth.paddleocr.available
+              ? `available (v${escapeHtml(engHealth.paddleocr.version || "?")})`
+              : `<span class="text-muted">not installed (<code>pip install -r scripts/requirements-paddle.txt</code>)</span>`}</p>` : `
             <p class="text-muted small unavailable-msg">
               Engine health: unavailable (no backend data source)
             </p>
             <p class="text-muted small unavailable-msg">
               Worker health: unavailable (no backend data source)
-            </p>
+            </p>`}
           </div>
         </div>
       `;

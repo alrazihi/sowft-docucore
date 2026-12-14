@@ -62,6 +62,21 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Overview dashboard wiring (v1 alignment, metrics, engine health,
+  activity)** — `GET /api` now reports `version: "v1"` and
+  `mode: "default"` (was missing/`legacy`, shown as "v0 / ok
+  (legacy)"); `GET /api/v1/health` matches. New
+  `GET /api/v1/metrics` feeds the dashboard's processing metrics
+  (completed/failed/in-flight jobs, average processing time, mean
+  OCR confidence, throughput — `src/modules/ocr-processing/metrics.js`,
+  fed by `/ocr`, `/ocr/batch`, `/ocr/form-extract`), and new
+  `GET /api/v1/engines/health` reports live Tesseract worker states
+  (per-language idle/busy) and PaddleOCR availability — replacing
+  the hardcoded "unavailable (no backend data source)" panels.
+  Successful OCR submissions now register a document in the
+  repository (`indexed`, tenant `default`), so
+  `/api/v1/documents/stats` and Recent Activity reflect real usage
+  instead of permanent zeros. Tests: `tests/metrics-overview.test.js`.
 - **Responsive clipping on OCR Studio** — measured via headless Edge
   (CDP) at 1600/1280/1024/768/560/420px: long buttons ("Run OCR
   (zones & processing)") and button rows clipped inside their panels

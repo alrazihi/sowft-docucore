@@ -202,12 +202,13 @@ describe("Security & Compatibility Regression — Phase 4B.2", () => {
 
   // ---------- Versioned health (default entry point) ----------
   describe("GET /api/v1/health on the default entry point", () => {
-    it("returns ok status with legacy mode and timestamp", async () => {
+    it("returns ok status with default mode, v1 version and timestamp", async () => {
       const res = await request("GET", "/api/v1/health");
       assert.strictEqual(res.status, 200);
       assert.strictEqual(res.body.status, "ok");
       assert.strictEqual(res.body.service, "multilingual-ocr-service");
-      assert.strictEqual(res.body.mode, "legacy");
+      assert.strictEqual(res.body.mode, "default");
+      assert.strictEqual(res.body.version, "v1");
       assert.strictEqual(typeof res.body.timestamp, "string");
     });
 

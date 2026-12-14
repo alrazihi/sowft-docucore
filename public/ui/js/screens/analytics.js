@@ -100,7 +100,7 @@
           </div>
         </div>
       </div>
-      <p class="small text-muted mt-3">Source: <code>GET /api/v1/documents/stats</code> and <code>GET /api/v1/review-tasks/stats</code> (live tenant-scoped aggregates). OCR accuracy and throughput are not shown: the backend exposes no such metrics.</p>`;
+      <p class="small text-muted mt-3">Source: <code>GET /api/v1/documents/stats</code> and <code>GET /api/v1/review-tasks/stats</code> (live tenant-scoped aggregates). Processing throughput and mean OCR confidence live in <code>GET /api/v1/metrics</code> (see Overview).</p>`;
   }
 
   function escapeHtml(s) {
