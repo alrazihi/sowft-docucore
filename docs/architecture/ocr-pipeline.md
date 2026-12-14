@@ -167,6 +167,38 @@ exposes the flow in **Zone Templates → Form Templates (PaddleOCR)**.
 Templates are also convertible to OCR zones (`templateToZones`) for
 use with `POST /ocr { zones }`.
 
+## Predefined Algerian templates
+
+`config/algerian-templates.json` is the catalogue of 21 predefined
+Algerian document templates (identity/civil status, corporate/tax,
+social security, banking/vehicles — including the biometric national
+ID card (CNIBE), birth certificate (EC7/S12), family record book,
+trade register (RC), NIF/NIS cards, G50 declaration, Chifa card,
+CNAS/CASNOS/CACOBATPH certificates, payslip, RIB/RIP statement,
+invoice, carte grise and technical inspection). The module
+`src/modules/ocr-processing/algerian-templates.js` compiles each
+entry's trilingual anchor regexes and:
+
+- **matches** OCR text (Arabic-only, French-only, bilingual AR–FR or
+  English headers) via `POST /api/v1/form-templates/match`
+  `{ text }` → ranked `{ key, name, category, score, matchedAnchors }`;
+  the PaddleOCR detect endpoint returns the same ranking as
+  `suggestions`/`matchedTemplate` over its detections;
+- **validates** extracted fields in `POST /ocr/form-extract`
+  (`valid` per field: NIN 18 digits, NIF 15/20 digits, NIS 15 digits,
+  RC `NN[A-B]NNNNNNN`, RIB/RIP 20 digits, DD/MM/YYYY or YYYY-MM-DD
+  dates, VIN, plates) and **normalises** Arabic/French text fields
+  through the existing pipelines (`rawValue` keeps the OCR original);
+- **seeds** at startup (in `app.js` only, disable with
+  `SEED_PREDEFINED_TEMPLATES=false`) read-only `predefined: true`
+  form templates and matching zone sets — update/delete return HTTP
+  403 and the Zone Templates UI badges them and hides Delete.
+  `node scripts/seed-algerian-templates.js` runs the same seeding as a
+  CLI smoke check. `POST /ocr/form-extract` with `autoMatch=true`
+  picks the matched predefined template from the document's OCR text
+  and registers the document under the template key as `docType`
+  (visible in Classification).
+
 ## Modular pipeline
 
 `app.modular.js` wires the stage libraries (`src/modules/ingestion`,

@@ -187,6 +187,7 @@ Full details: [`docs/api/README.md`](docs/api/README.md).
 | Health | `GET /health`, `GET /api` |
 | OCR | `POST /ocr`, `POST /ocr/batch` (≤10 files), `POST /ocr/zones/detect` |
 | OCR zones | `POST/GET /api/v1/ocr/zone-sets`, `GET/PUT/DELETE /api/v1/ocr/zone-sets/:id` |
+| Form templates | `POST/GET /api/v1/form-templates`, `GET/PUT/DELETE /api/v1/form-templates/:id`, `POST /api/v1/form-templates/detect`, `POST /api/v1/form-templates/match` (predefined Algerian templates, seeded read-only; see `config/algerian-templates.json`) |
 | Text | `POST /text/arabic/normalize`, `POST /text/arabic/analyze`, `POST /text/french/normalize`, `POST /text/french/analyze` |
 | Documents | `GET/POST /api/v1/documents`, `GET /api/v1/documents/:id`, `GET/PATCH /api/v1/documents/:id/metadata`, `GET /api/v1/documents/:id/content`, `GET /api/v1/documents/:id/versions`, `DELETE /api/v1/documents/:id`, `POST /api/v1/documents/:id/verify`, `POST /api/v1/documents/:id/correct`, `GET /api/v1/documents/stats` |
 | Review | `GET/POST /api/v1/review-tasks`, `GET/PATCH /api/v1/review-tasks/:id`, `POST /api/v1/review-tasks/:id/approve`, `POST /api/v1/review-tasks/:id/reject`, `GET /api/v1/review-tasks/stats` |

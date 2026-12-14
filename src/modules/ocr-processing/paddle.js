@@ -388,6 +388,10 @@ function templateToZones(template) {
     y: f.box.y,
     width: f.box.width,
     height: f.box.height,
+    ...(f.lang ? { lang: f.lang } : {}),
+    ...(f.labels ? { labels: f.labels } : {}),
+    ...(f.validation ? { validation: f.validation } : {}),
+    ...(f.normalize ? { normalize: f.normalize } : {}),
   }));
 }
 

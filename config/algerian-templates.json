@@ -1,0 +1,2903 @@
+{
+  "version": 1,
+  "country": "DZ",
+  "note": "Predefined Algerian document templates. Boxes are relative [0,1] page coordinates (default layout; refine per form sample with PaddleOCR detection). Anchors are regex sources matched case-insensitively against OCR text.",
+  "templates": [
+    {
+      "key": "cnibe",
+      "category": "identity",
+      "names": {
+        "eng": "Biometric National ID Card (CNIBE)",
+        "fra": "Carte Nationale d'Identité Biométrique Électronique (CNIBE)",
+        "ara": "بطاقة التعريف الوطنية البيومترية الإلكترونية"
+      },
+      "descriptions": {
+        "eng": "Algerian biometric electronic national identity card.",
+        "fra": "Carte d'identité nationale biométrique électronique algérienne.",
+        "ara": "بطاقة التعريف الوطنية البيومترية الإلكترونية الجزائرية."
+      },
+      "lang": "ara+fra",
+      "anchors": [
+        "carte\\s+d['’]?identit",
+        "بطاقة\\s+التعريف\\s+الوطنية",
+        "num[eé]ro\\s+d['’]?identification\\s+nationale",
+        "\\bNIN\\b",
+        "biom[eé]tr",
+        "بيومترية",
+        "national\\s+identity\\s+card"
+      ],
+      "fields": [
+        {
+          "name": "nin",
+          "labels": {
+            "eng": "National identification number (NIN)",
+            "fra": "Numéro d'identification nationale (NIN)",
+            "ara": "رقم التعريف الوطني"
+          },
+          "lang": "eng",
+          "validation": "nin",
+          "box": {
+            "x": 0.07,
+            "y": 0.15,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Numéro d'identification nationale (NIN)"
+        },
+        {
+          "name": "full_name",
+          "labels": {
+            "eng": "Full name",
+            "fra": "Nom complet",
+            "ara": "الاسم الكامل"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.223,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Nom complet"
+        },
+        {
+          "name": "date_of_birth",
+          "labels": {
+            "eng": "Date of birth",
+            "fra": "Date de naissance",
+            "ara": "تاريخ الولادة"
+          },
+          "lang": "eng",
+          "validation": "date_dz",
+          "box": {
+            "x": 0.07,
+            "y": 0.296,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Date de naissance"
+        },
+        {
+          "name": "place_of_birth",
+          "labels": {
+            "eng": "Place of birth",
+            "fra": "Lieu de naissance",
+            "ara": "مكان الولادة"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.369,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Lieu de naissance"
+        },
+        {
+          "name": "document_number",
+          "labels": {
+            "eng": "Document number",
+            "fra": "Numéro du document",
+            "ara": "رقم الوثيقة"
+          },
+          "lang": "eng",
+          "box": {
+            "x": 0.07,
+            "y": 0.442,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Numéro du document"
+        },
+        {
+          "name": "expiry_date",
+          "labels": {
+            "eng": "Expiry date",
+            "fra": "Date d'expiration",
+            "ara": "تاريخ الانتهاء"
+          },
+          "lang": "eng",
+          "validation": "date_dz",
+          "box": {
+            "x": 0.07,
+            "y": 0.515,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Date d'expiration"
+        }
+      ],
+      "predefined": true
+    },
+    {
+      "key": "biometric_passport",
+      "category": "identity",
+      "names": {
+        "eng": "Biometric Passport",
+        "fra": "Passeport Biométrique",
+        "ara": "جواز السفر البيومتري"
+      },
+      "descriptions": {
+        "eng": "Algerian biometric passport.",
+        "fra": "Passeport biométrique algérien.",
+        "ara": "جواز السفر البيومتري الجزائري."
+      },
+      "lang": "ara+fra+eng",
+      "anchors": [
+        "passeport",
+        "جواز\\s+السفر",
+        "\\bpassport\\b",
+        "zone\\s+de\\s+lecture\\s+automatique",
+        "\\bMRZ\\b"
+      ],
+      "fields": [
+        {
+          "name": "passport_number",
+          "labels": {
+            "eng": "Passport number",
+            "fra": "Numéro du passeport",
+            "ara": "رقم جواز السفر"
+          },
+          "lang": "eng",
+          "box": {
+            "x": 0.07,
+            "y": 0.15,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Numéro du passeport"
+        },
+        {
+          "name": "full_name",
+          "labels": {
+            "eng": "Full name",
+            "fra": "Nom complet",
+            "ara": "الاسم الكامل"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.223,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Nom complet"
+        },
+        {
+          "name": "nin",
+          "labels": {
+            "eng": "National identification number (NIN)",
+            "fra": "Numéro d'identification nationale (NIN)",
+            "ara": "رقم التعريف الوطني"
+          },
+          "lang": "eng",
+          "validation": "nin",
+          "box": {
+            "x": 0.07,
+            "y": 0.296,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Numéro d'identification nationale (NIN)"
+        },
+        {
+          "name": "date_of_birth",
+          "labels": {
+            "eng": "Date of birth",
+            "fra": "Date de naissance",
+            "ara": "تاريخ الولادة"
+          },
+          "lang": "eng",
+          "validation": "date_dz",
+          "box": {
+            "x": 0.07,
+            "y": 0.369,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Date de naissance"
+        },
+        {
+          "name": "date_of_issue",
+          "labels": {
+            "eng": "Date of issue",
+            "fra": "Date de délivrance",
+            "ara": "تاريخ الإصدار"
+          },
+          "lang": "eng",
+          "validation": "date_dz",
+          "box": {
+            "x": 0.07,
+            "y": 0.442,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Date de délivrance"
+        },
+        {
+          "name": "date_of_expiry",
+          "labels": {
+            "eng": "Date of expiry",
+            "fra": "Date d'expiration",
+            "ara": "تاريخ الانتهاء"
+          },
+          "lang": "eng",
+          "validation": "date_dz",
+          "box": {
+            "x": 0.07,
+            "y": 0.515,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Date d'expiration"
+        },
+        {
+          "name": "mrz",
+          "labels": {
+            "eng": "Machine-readable zone (MRZ)",
+            "fra": "Zone de lecture automatique (MRZ)",
+            "ara": "منطقة القراءة الآلية"
+          },
+          "lang": "eng",
+          "validation": "mrz",
+          "box": {
+            "x": 0.07,
+            "y": 0.588,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Zone de lecture automatique (MRZ)"
+        }
+      ],
+      "predefined": true
+    },
+    {
+      "key": "driving_licence",
+      "category": "identity",
+      "names": {
+        "eng": "Biometric Driving Licence",
+        "fra": "Permis de Conduire Biométrique",
+        "ara": "رخصة السياقة البيومترية"
+      },
+      "descriptions": {
+        "eng": "Algerian biometric driving licence.",
+        "fra": "Permis de conduire biométrique algérien.",
+        "ara": "رخصة السياقة البيومترية الجزائرية."
+      },
+      "lang": "ara+fra",
+      "anchors": [
+        "permis\\s+de\\s+conduire",
+        "رخصة\\s+(السياقة|قيادة)",
+        "driving\\s+licen[cs]e",
+        "cat[eé]gories?\\s+de\\s+v[eé]hicules?"
+      ],
+      "fields": [
+        {
+          "name": "licence_number",
+          "labels": {
+            "eng": "Licence number",
+            "fra": "Numéro du permis",
+            "ara": "رقم الرخصة"
+          },
+          "lang": "eng",
+          "box": {
+            "x": 0.07,
+            "y": 0.15,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Numéro du permis"
+        },
+        {
+          "name": "full_name",
+          "labels": {
+            "eng": "Full name",
+            "fra": "Nom complet",
+            "ara": "الاسم الكامل"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.223,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Nom complet"
+        },
+        {
+          "name": "nin",
+          "labels": {
+            "eng": "National identification number (NIN)",
+            "fra": "Numéro d'identification nationale (NIN)",
+            "ara": "رقم التعريف الوطني"
+          },
+          "lang": "eng",
+          "validation": "nin",
+          "box": {
+            "x": 0.07,
+            "y": 0.296,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Numéro d'identification nationale (NIN)"
+        },
+        {
+          "name": "date_of_birth",
+          "labels": {
+            "eng": "Date of birth",
+            "fra": "Date de naissance",
+            "ara": "تاريخ الولادة"
+          },
+          "lang": "eng",
+          "validation": "date_dz",
+          "box": {
+            "x": 0.07,
+            "y": 0.369,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Date de naissance"
+        },
+        {
+          "name": "vehicle_categories",
+          "labels": {
+            "eng": "Vehicle categories",
+            "fra": "Catégories de véhicules",
+            "ara": "أصناف المركبات"
+          },
+          "lang": "fra",
+          "normalize": "french",
+          "box": {
+            "x": 0.07,
+            "y": 0.442,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Catégories de véhicules"
+        },
+        {
+          "name": "date_of_issue",
+          "labels": {
+            "eng": "Date of issue",
+            "fra": "Date de délivrance",
+            "ara": "تاريخ الإصدار"
+          },
+          "lang": "eng",
+          "validation": "date_dz",
+          "box": {
+            "x": 0.07,
+            "y": 0.515,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Date de délivrance"
+        },
+        {
+          "name": "expiry_date",
+          "labels": {
+            "eng": "Expiry date",
+            "fra": "Date d'expiration",
+            "ara": "تاريخ الانتهاء"
+          },
+          "lang": "eng",
+          "validation": "date_dz",
+          "box": {
+            "x": 0.07,
+            "y": 0.588,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Date d'expiration"
+        }
+      ],
+      "predefined": true
+    },
+    {
+      "key": "birth_certificate",
+      "category": "identity",
+      "names": {
+        "eng": "Birth Certificate (EC7/S12)",
+        "fra": "Acte de Naissance (EC7/S12)",
+        "ara": "شهادة الميلاد"
+      },
+      "descriptions": {
+        "eng": "Algerian birth certificate extract (EC7 / S12).",
+        "fra": "Extrait d'acte de naissance algérien (EC7 / S12).",
+        "ara": "مستخرج شهادة الميلاد الجزائرية."
+      },
+      "lang": "ara+fra",
+      "anchors": [
+        "acte\\s+de\\s+naissance",
+        "شهادة\\s+الميلاد",
+        "extrait\\s+de\\s+naissance",
+        "\\bEC7\\b|\\bS12\\b",
+        "birth\\s+certificate"
+      ],
+      "fields": [
+        {
+          "name": "certificate_number",
+          "labels": {
+            "eng": "Certificate number",
+            "fra": "Numéro de l'acte",
+            "ara": "رقم شهادة الميلاد"
+          },
+          "lang": "eng",
+          "box": {
+            "x": 0.07,
+            "y": 0.15,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Numéro de l'acte"
+        },
+        {
+          "name": "full_name",
+          "labels": {
+            "eng": "Full name",
+            "fra": "Nom complet",
+            "ara": "الاسم الكامل"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.223,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Nom complet"
+        },
+        {
+          "name": "nin",
+          "labels": {
+            "eng": "National identification number (NIN)",
+            "fra": "Numéro d'identification nationale (NIN)",
+            "ara": "رقم التعريف الوطني"
+          },
+          "lang": "eng",
+          "validation": "nin",
+          "box": {
+            "x": 0.07,
+            "y": 0.296,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Numéro d'identification nationale (NIN)"
+        },
+        {
+          "name": "date_of_birth",
+          "labels": {
+            "eng": "Date of birth",
+            "fra": "Date de naissance",
+            "ara": "تاريخ الولادة"
+          },
+          "lang": "eng",
+          "validation": "date_dz",
+          "box": {
+            "x": 0.07,
+            "y": 0.369,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Date de naissance"
+        },
+        {
+          "name": "place_of_birth",
+          "labels": {
+            "eng": "Place of birth",
+            "fra": "Lieu de naissance",
+            "ara": "مكان الولادة"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.442,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Lieu de naissance"
+        },
+        {
+          "name": "father_name",
+          "labels": {
+            "eng": "Father's name",
+            "fra": "Nom du père",
+            "ara": "اسم الأب"
+          },
+          "lang": "ara",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.515,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Nom du père"
+        },
+        {
+          "name": "mother_name",
+          "labels": {
+            "eng": "Mother's name",
+            "fra": "Nom de la mère",
+            "ara": "اسم الأم"
+          },
+          "lang": "ara",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.588,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Nom de la mère"
+        }
+      ],
+      "predefined": true
+    },
+    {
+      "key": "family_record_book",
+      "category": "identity",
+      "names": {
+        "eng": "Family Record Book",
+        "fra": "Livret de Famille",
+        "ara": "الدفتر العائلي"
+      },
+      "descriptions": {
+        "eng": "Algerian family record book (livret de famille).",
+        "fra": "Livret de famille algérien.",
+        "ara": "الدفتر العائلي الجزائري."
+      },
+      "lang": "ara+fra",
+      "anchors": [
+        "livret\\s+de\\s+famille",
+        "الدفتر\\s+العائلي|دفتر\\s+الأسرة",
+        "family\\s+record\\s+book"
+      ],
+      "fields": [
+        {
+          "name": "family_book_number",
+          "labels": {
+            "eng": "Family book number",
+            "fra": "Numéro du livret",
+            "ara": "رقم الدفتر العائلي"
+          },
+          "lang": "eng",
+          "box": {
+            "x": 0.07,
+            "y": 0.15,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Numéro du livret"
+        },
+        {
+          "name": "holder_name",
+          "labels": {
+            "eng": "Holder name",
+            "fra": "Nom du titulaire",
+            "ara": "اسم صاحب الدفتر"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.223,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Nom du titulaire"
+        },
+        {
+          "name": "spouse_name",
+          "labels": {
+            "eng": "Spouse name",
+            "fra": "Nom du conjoint",
+            "ara": "اسم الزوج(ة)"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.296,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Nom du conjoint"
+        },
+        {
+          "name": "holder_nin",
+          "labels": {
+            "eng": "Holder NIN",
+            "fra": "NIN du titulaire",
+            "ara": "رقم التعريف الوطني لصاحب الدفتر"
+          },
+          "lang": "eng",
+          "validation": "nin",
+          "box": {
+            "x": 0.07,
+            "y": 0.369,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "NIN du titulaire"
+        },
+        {
+          "name": "marriage_date",
+          "labels": {
+            "eng": "Marriage date",
+            "fra": "Date du mariage",
+            "ara": "تاريخ الزواج"
+          },
+          "lang": "eng",
+          "validation": "date_dz",
+          "box": {
+            "x": 0.07,
+            "y": 0.442,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Date du mariage"
+        },
+        {
+          "name": "marriage_place",
+          "labels": {
+            "eng": "Marriage place",
+            "fra": "Lieu du mariage",
+            "ara": "مكان الزواج"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.515,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Lieu du mariage"
+        },
+        {
+          "name": "number_of_children",
+          "labels": {
+            "eng": "Number of children",
+            "fra": "Nombre d'enfants",
+            "ara": "عدد الأولاد"
+          },
+          "lang": "eng",
+          "box": {
+            "x": 0.07,
+            "y": 0.588,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Nombre d'enfants"
+        }
+      ],
+      "predefined": true
+    },
+    {
+      "key": "residence_certificate",
+      "category": "identity",
+      "names": {
+        "eng": "Certificate of Residence",
+        "fra": "Certificat de Résidence",
+        "ara": "شهادة الإقامة"
+      },
+      "descriptions": {
+        "eng": "Algerian certificate of residence.",
+        "fra": "Certificat de résidence algérien.",
+        "ara": "شهادة الإقامة الجزائرية."
+      },
+      "lang": "ara+fra",
+      "anchors": [
+        "certificat\\s+de\\s+r[eé]sidence",
+        "شهادة\\s+الإقامة",
+        "attestation\\s+de\\s+r[eé]sidence",
+        "certificate\\s+of\\s+residence"
+      ],
+      "fields": [
+        {
+          "name": "full_name",
+          "labels": {
+            "eng": "Full name",
+            "fra": "Nom complet",
+            "ara": "الاسم الكامل"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.15,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Nom complet"
+        },
+        {
+          "name": "nin",
+          "labels": {
+            "eng": "National identification number (NIN)",
+            "fra": "Numéro d'identification nationale (NIN)",
+            "ara": "رقم التعريف الوطني"
+          },
+          "lang": "eng",
+          "validation": "nin",
+          "box": {
+            "x": 0.07,
+            "y": 0.223,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Numéro d'identification nationale (NIN)"
+        },
+        {
+          "name": "address",
+          "labels": {
+            "eng": "Address",
+            "fra": "Adresse",
+            "ara": "العنوان"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.296,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Adresse"
+        },
+        {
+          "name": "date_of_issue",
+          "labels": {
+            "eng": "Date of issue",
+            "fra": "Date de délivrance",
+            "ara": "تاريخ الإصدار"
+          },
+          "lang": "eng",
+          "validation": "date_dz",
+          "box": {
+            "x": 0.07,
+            "y": 0.369,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Date de délivrance"
+        },
+        {
+          "name": "issuing_authority",
+          "labels": {
+            "eng": "Issuing authority",
+            "fra": "Autorité de délivrance",
+            "ara": "الجهة المصدرة"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.442,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Autorité de délivrance"
+        }
+      ],
+      "predefined": true
+    },
+    {
+      "key": "trade_register",
+      "category": "corporate",
+      "names": {
+        "eng": "Electronic Trade Register Certificate (NRC/RC)",
+        "fra": "Registre de Commerce Électronique (NRC/RC)",
+        "ara": "السجل التجاري الإلكتروني"
+      },
+      "descriptions": {
+        "eng": "Algerian electronic trade register certificate (CNRC).",
+        "fra": "Extrait du registre de commerce électronique algérien (CNRC).",
+        "ara": "مستخرج السجل التجاري الإلكتروني."
+      },
+      "lang": "ara+fra",
+      "anchors": [
+        "registre\\s+de\\s+commerce",
+        "السجل\\s+التجاري",
+        "\\bCNRC\\b",
+        "trade\\s+register",
+        "num[eé]ro\\s+du\\s+registre\\s+de\\s+commerce"
+      ],
+      "fields": [
+        {
+          "name": "rc_number",
+          "labels": {
+            "eng": "Trade register number (RC)",
+            "fra": "Numéro du registre de commerce (RC)",
+            "ara": "رقم السجل التجاري"
+          },
+          "lang": "eng",
+          "validation": "rc",
+          "box": {
+            "x": 0.07,
+            "y": 0.15,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Numéro du registre de commerce (RC)"
+        },
+        {
+          "name": "company_name",
+          "labels": {
+            "eng": "Company name",
+            "fra": "Raison sociale",
+            "ara": "اسم الشركة"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.223,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Raison sociale"
+        },
+        {
+          "name": "legal_form",
+          "labels": {
+            "eng": "Legal form",
+            "fra": "Forme juridique",
+            "ara": "الشكل القانوني"
+          },
+          "lang": "fra",
+          "normalize": "french",
+          "box": {
+            "x": 0.07,
+            "y": 0.296,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Forme juridique"
+        },
+        {
+          "name": "nif",
+          "labels": {
+            "eng": "Tax identification number (NIF)",
+            "fra": "Numéro d'identification fiscale (NIF)",
+            "ara": "رقم التعريف الجبائي"
+          },
+          "lang": "eng",
+          "validation": "nif",
+          "box": {
+            "x": 0.07,
+            "y": 0.369,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Numéro d'identification fiscale (NIF)"
+        },
+        {
+          "name": "nis",
+          "labels": {
+            "eng": "Statistical identification number (NIS)",
+            "fra": "Numéro d'identification statistique (NIS)",
+            "ara": "رقم التعريف الإحصائي"
+          },
+          "lang": "eng",
+          "validation": "nis",
+          "box": {
+            "x": 0.07,
+            "y": 0.442,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Numéro d'identification statistique (NIS)"
+        },
+        {
+          "name": "activity",
+          "labels": {
+            "eng": "Activity",
+            "fra": "Activité",
+            "ara": "النشاط"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.515,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Activité"
+        },
+        {
+          "name": "wilaya",
+          "labels": {
+            "eng": "Wilaya",
+            "fra": "Wilaya",
+            "ara": "الولاية"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.588,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Wilaya"
+        },
+        {
+          "name": "date_of_registration",
+          "labels": {
+            "eng": "Date of registration",
+            "fra": "Date d'immatriculation",
+            "ara": "تاريخ التسجيل"
+          },
+          "lang": "eng",
+          "validation": "date_dz",
+          "box": {
+            "x": 0.07,
+            "y": 0.661,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Date d'immatriculation"
+        }
+      ],
+      "predefined": true
+    },
+    {
+      "key": "nif_card",
+      "category": "corporate",
+      "names": {
+        "eng": "Tax Identification Card (NIF)",
+        "fra": "Carte d'Identification Fiscale (NIF)",
+        "ara": "بطاقة التعريف الجبائي"
+      },
+      "descriptions": {
+        "eng": "Algerian tax identification card.",
+        "fra": "Carte d'identification fiscale algérienne.",
+        "ara": "بطاقة التعريف الجبائي الجزائرية."
+      },
+      "lang": "ara+fra",
+      "anchors": [
+        "carte\\s+d['’]?identification\\s+fiscale",
+        "بطاقة\\s+التعريف\\s+الجبائي",
+        "identifiant\\s+fiscal",
+        "tax\\s+identification\\s+card"
+      ],
+      "fields": [
+        {
+          "name": "nif",
+          "labels": {
+            "eng": "Tax identification number (NIF)",
+            "fra": "Numéro d'identification fiscale (NIF)",
+            "ara": "رقم التعريف الجبائي"
+          },
+          "lang": "eng",
+          "validation": "nif",
+          "box": {
+            "x": 0.07,
+            "y": 0.15,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Numéro d'identification fiscale (NIF)"
+        },
+        {
+          "name": "taxpayer_name",
+          "labels": {
+            "eng": "Taxpayer name",
+            "fra": "Nom du contribuable",
+            "ara": "اسم المكلف بالضريبة"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.223,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Nom du contribuable"
+        },
+        {
+          "name": "nis",
+          "labels": {
+            "eng": "Statistical identification number (NIS)",
+            "fra": "Numéro d'identification statistique (NIS)",
+            "ara": "رقم التعريف الإحصائي"
+          },
+          "lang": "eng",
+          "validation": "nis",
+          "box": {
+            "x": 0.07,
+            "y": 0.296,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Numéro d'identification statistique (NIS)"
+        },
+        {
+          "name": "rc_number",
+          "labels": {
+            "eng": "Trade register number (RC)",
+            "fra": "Numéro du registre de commerce (RC)",
+            "ara": "رقم السجل التجاري"
+          },
+          "lang": "eng",
+          "validation": "rc",
+          "box": {
+            "x": 0.07,
+            "y": 0.369,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Numéro du registre de commerce (RC)"
+        },
+        {
+          "name": "address",
+          "labels": {
+            "eng": "Address",
+            "fra": "Adresse",
+            "ara": "العنوان"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.442,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Adresse"
+        },
+        {
+          "name": "tax_office",
+          "labels": {
+            "eng": "Tax office",
+            "fra": "Centre des impôts",
+            "ara": "مركز الضرائب"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.515,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Centre des impôts"
+        }
+      ],
+      "predefined": true
+    },
+    {
+      "key": "nis_certificate",
+      "category": "corporate",
+      "names": {
+        "eng": "Statistical Identification Number Certificate (NIS)",
+        "fra": "Numéro d'Identification Statistique (NIS)",
+        "ara": "رقم التعريف الإحصائي"
+      },
+      "descriptions": {
+        "eng": "Algerian statistical identification number certificate (ONS).",
+        "fra": "Certificat du numéro d'identification statistique algérien (ONS).",
+        "ara": "شهادة رقم التعريف الإحصائي."
+      },
+      "lang": "ara+fra",
+      "anchors": [
+        "identification\\s+statistique",
+        "رقم\\s+التعريف\\s+الإحصائي",
+        "\\bNIS\\b",
+        "statistical\\s+identification"
+      ],
+      "fields": [
+        {
+          "name": "nis",
+          "labels": {
+            "eng": "Statistical identification number (NIS)",
+            "fra": "Numéro d'identification statistique (NIS)",
+            "ara": "رقم التعريف الإحصائي"
+          },
+          "lang": "eng",
+          "validation": "nis",
+          "box": {
+            "x": 0.07,
+            "y": 0.15,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Numéro d'identification statistique (NIS)"
+        },
+        {
+          "name": "company_name",
+          "labels": {
+            "eng": "Company name",
+            "fra": "Raison sociale",
+            "ara": "اسم الشركة"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.223,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Raison sociale"
+        },
+        {
+          "name": "nif",
+          "labels": {
+            "eng": "Tax identification number (NIF)",
+            "fra": "Numéro d'identification fiscale (NIF)",
+            "ara": "رقم التعريف الجبائي"
+          },
+          "lang": "eng",
+          "validation": "nif",
+          "box": {
+            "x": 0.07,
+            "y": 0.296,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Numéro d'identification fiscale (NIF)"
+        },
+        {
+          "name": "activity_code",
+          "labels": {
+            "eng": "Activity code",
+            "fra": "Code d'activité",
+            "ara": "رمز النشاط"
+          },
+          "lang": "eng",
+          "box": {
+            "x": 0.07,
+            "y": 0.369,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Code d'activité"
+        },
+        {
+          "name": "date_of_issue",
+          "labels": {
+            "eng": "Date of issue",
+            "fra": "Date de délivrance",
+            "ara": "تاريخ الإصدار"
+          },
+          "lang": "eng",
+          "validation": "date_dz",
+          "box": {
+            "x": 0.07,
+            "y": 0.442,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Date de délivrance"
+        }
+      ],
+      "predefined": true
+    },
+    {
+      "key": "tax_clearance",
+      "category": "corporate",
+      "names": {
+        "eng": "Tax Clearance Certificate (Extrait de Rôle)",
+        "fra": "Extrait de Rôle / Quitus Fiscal",
+        "ara": "كشف الضرائب / شهادة البراءة الجبائية"
+      },
+      "descriptions": {
+        "eng": "Algerian tax clearance certificate (extrait de rôle).",
+        "fra": "Extrait de rôle / quitus fiscal algérien.",
+        "ara": "كشف الضرائب الجزائري."
+      },
+      "lang": "ara+fra",
+      "anchors": [
+        "extrait\\s+de\\s+r[oô]le",
+        "كشف\\s+الضرائب|شهادة\\s+البراءة\\s+الجبائية",
+        "quitus\\s+fiscal",
+        "tax\\s+clearance"
+      ],
+      "fields": [
+        {
+          "name": "taxpayer_name",
+          "labels": {
+            "eng": "Taxpayer name",
+            "fra": "Nom du contribuable",
+            "ara": "اسم المكلف بالضريبة"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.15,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Nom du contribuable"
+        },
+        {
+          "name": "nif",
+          "labels": {
+            "eng": "Tax identification number (NIF)",
+            "fra": "Numéro d'identification fiscale (NIF)",
+            "ara": "رقم التعريف الجبائي"
+          },
+          "lang": "eng",
+          "validation": "nif",
+          "box": {
+            "x": 0.07,
+            "y": 0.223,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Numéro d'identification fiscale (NIF)"
+        },
+        {
+          "name": "rc_number",
+          "labels": {
+            "eng": "Trade register number (RC)",
+            "fra": "Numéro du registre de commerce (RC)",
+            "ara": "رقم السجل التجاري"
+          },
+          "lang": "eng",
+          "validation": "rc",
+          "box": {
+            "x": 0.07,
+            "y": 0.296,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Numéro du registre de commerce (RC)"
+        },
+        {
+          "name": "tax_year",
+          "labels": {
+            "eng": "Tax year",
+            "fra": "Année d'imposition",
+            "ara": "سنة الضريبة"
+          },
+          "lang": "eng",
+          "box": {
+            "x": 0.07,
+            "y": 0.369,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Année d'imposition"
+        },
+        {
+          "name": "amount_due",
+          "labels": {
+            "eng": "Amount due",
+            "fra": "Montant dû",
+            "ara": "المبلغ المستحق"
+          },
+          "lang": "fra",
+          "normalize": "french",
+          "box": {
+            "x": 0.07,
+            "y": 0.442,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Montant dû"
+        },
+        {
+          "name": "date_of_issue",
+          "labels": {
+            "eng": "Date of issue",
+            "fra": "Date de délivrance",
+            "ara": "تاريخ الإصدار"
+          },
+          "lang": "eng",
+          "validation": "date_dz",
+          "box": {
+            "x": 0.07,
+            "y": 0.515,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Date de délivrance"
+        },
+        {
+          "name": "tax_office",
+          "labels": {
+            "eng": "Tax office",
+            "fra": "Centre des impôts",
+            "ara": "مركز الضرائب"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.588,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Centre des impôts"
+        }
+      ],
+      "predefined": true
+    },
+    {
+      "key": "g50_declaration",
+      "category": "corporate",
+      "names": {
+        "eng": "G50 Tax Declaration",
+        "fra": "Déclaration Fiscale G50",
+        "ara": "التصريح الجبائي G50"
+      },
+      "descriptions": {
+        "eng": "Algerian G50 monthly tax declaration.",
+        "fra": "Déclaration fiscale mensuelle G50 algérienne.",
+        "ara": "التصريح الجبائي الشهري G50."
+      },
+      "lang": "ara+fra",
+      "anchors": [
+        "\\bG50\\b",
+        "d[eé]claration\\s+fiscale",
+        "التصريح\\s+الجبائي",
+        "tax\\s+declaration",
+        "chiffre\\s+d['’]?affaires"
+      ],
+      "fields": [
+        {
+          "name": "taxpayer_name",
+          "labels": {
+            "eng": "Taxpayer name",
+            "fra": "Nom du contribuable",
+            "ara": "اسم المكلف بالضريبة"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.15,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Nom du contribuable"
+        },
+        {
+          "name": "nif",
+          "labels": {
+            "eng": "Tax identification number (NIF)",
+            "fra": "Numéro d'identification fiscale (NIF)",
+            "ara": "رقم التعريف الجبائي"
+          },
+          "lang": "eng",
+          "validation": "nif",
+          "box": {
+            "x": 0.07,
+            "y": 0.223,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Numéro d'identification fiscale (NIF)"
+        },
+        {
+          "name": "rc_number",
+          "labels": {
+            "eng": "Trade register number (RC)",
+            "fra": "Numéro du registre de commerce (RC)",
+            "ara": "رقم السجل التجاري"
+          },
+          "lang": "eng",
+          "validation": "rc",
+          "box": {
+            "x": 0.07,
+            "y": 0.296,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Numéro du registre de commerce (RC)"
+        },
+        {
+          "name": "declaration_period",
+          "labels": {
+            "eng": "Declaration period",
+            "fra": "Période de déclaration",
+            "ara": "فترة التصريح"
+          },
+          "lang": "fra",
+          "normalize": "french",
+          "box": {
+            "x": 0.07,
+            "y": 0.369,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Période de déclaration"
+        },
+        {
+          "name": "turnover",
+          "labels": {
+            "eng": "Turnover (CA)",
+            "fra": "Chiffre d'affaires",
+            "ara": "رقم الأعمال"
+          },
+          "lang": "fra",
+          "normalize": "french",
+          "box": {
+            "x": 0.07,
+            "y": 0.442,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Chiffre d'affaires"
+        },
+        {
+          "name": "vat_due",
+          "labels": {
+            "eng": "VAT due",
+            "fra": "TVA due",
+            "ara": "الضريبة على القيمة المضافة المستحقة"
+          },
+          "lang": "fra",
+          "normalize": "french",
+          "box": {
+            "x": 0.07,
+            "y": 0.515,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "TVA due"
+        },
+        {
+          "name": "total_due",
+          "labels": {
+            "eng": "Total due",
+            "fra": "Total à payer",
+            "ara": "المبلغ الإجمالي المستحق"
+          },
+          "lang": "fra",
+          "normalize": "french",
+          "box": {
+            "x": 0.07,
+            "y": 0.588,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Total à payer"
+        },
+        {
+          "name": "declaration_date",
+          "labels": {
+            "eng": "Declaration date",
+            "fra": "Date de la déclaration",
+            "ara": "تاريخ التصريح"
+          },
+          "lang": "eng",
+          "validation": "date_dz",
+          "box": {
+            "x": 0.07,
+            "y": 0.661,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Date de la déclaration"
+        }
+      ],
+      "predefined": true
+    },
+    {
+      "key": "articles_of_association",
+      "category": "corporate",
+      "names": {
+        "eng": "Company Articles of Association",
+        "fra": "Statuts de la Société",
+        "ara": "القانون الأساسي للشركة"
+      },
+      "descriptions": {
+        "eng": "Algerian company articles of association.",
+        "fra": "Statuts constitutifs d'une société algérienne.",
+        "ara": "القانون الأساسي للشركة."
+      },
+      "lang": "ara+fra",
+      "anchors": [
+        "statuts\\s+de\\s+la\\s+soci[eé]t[eé]",
+        "القانون\\s+الأساسي\\s+للشركة",
+        "articles\\s+of\\s+association",
+        "capital\\s+social",
+        "رأس\\s+المال\\s+الاجتماعي"
+      ],
+      "fields": [
+        {
+          "name": "company_name",
+          "labels": {
+            "eng": "Company name",
+            "fra": "Raison sociale",
+            "ara": "اسم الشركة"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.15,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Raison sociale"
+        },
+        {
+          "name": "legal_form",
+          "labels": {
+            "eng": "Legal form",
+            "fra": "Forme juridique",
+            "ara": "الشكل القانوني"
+          },
+          "lang": "fra",
+          "normalize": "french",
+          "box": {
+            "x": 0.07,
+            "y": 0.223,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Forme juridique"
+        },
+        {
+          "name": "rc_number",
+          "labels": {
+            "eng": "Trade register number (RC)",
+            "fra": "Numéro du registre de commerce (RC)",
+            "ara": "رقم السجل التجاري"
+          },
+          "lang": "eng",
+          "validation": "rc",
+          "box": {
+            "x": 0.07,
+            "y": 0.296,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Numéro du registre de commerce (RC)"
+        },
+        {
+          "name": "nif",
+          "labels": {
+            "eng": "Tax identification number (NIF)",
+            "fra": "Numéro d'identification fiscale (NIF)",
+            "ara": "رقم التعريف الجبائي"
+          },
+          "lang": "eng",
+          "validation": "nif",
+          "box": {
+            "x": 0.07,
+            "y": 0.369,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Numéro d'identification fiscale (NIF)"
+        },
+        {
+          "name": "capital",
+          "labels": {
+            "eng": "Share capital",
+            "fra": "Capital social",
+            "ara": "رأس المال الاجتماعي"
+          },
+          "lang": "fra",
+          "normalize": "french",
+          "box": {
+            "x": 0.07,
+            "y": 0.442,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Capital social"
+        },
+        {
+          "name": "registered_office",
+          "labels": {
+            "eng": "Registered office",
+            "fra": "Siège social",
+            "ara": "العنوان الاجتماعي"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.515,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Siège social"
+        },
+        {
+          "name": "incorporation_date",
+          "labels": {
+            "eng": "Incorporation date",
+            "fra": "Date de constitution",
+            "ara": "تاريخ التأسيس"
+          },
+          "lang": "eng",
+          "validation": "date_dz",
+          "box": {
+            "x": 0.07,
+            "y": 0.588,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Date de constitution"
+        },
+        {
+          "name": "partners",
+          "labels": {
+            "eng": "Partners / shareholders",
+            "fra": "Associés / actionnaires",
+            "ara": "الشركاء / المساهمين"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.661,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Associés / actionnaires"
+        }
+      ],
+      "predefined": true
+    },
+    {
+      "key": "chifa_card",
+      "category": "social",
+      "names": {
+        "eng": "Chifa Card (Health Insurance)",
+        "fra": "Carte Chifa",
+        "ara": "بطاقة الشفاء"
+      },
+      "descriptions": {
+        "eng": "Algerian Chifa health insurance card (CNAS).",
+        "fra": "Carte Chifa d'assurance maladie algérienne (CNAS).",
+        "ara": "بطاقة الشفاء للتأمين الصحي."
+      },
+      "lang": "ara+fra",
+      "anchors": [
+        "\\bchifa\\b",
+        "بطاقة\\s+الشفاء",
+        "carte\\s+chifa",
+        "health\\s+insurance\\s+card"
+      ],
+      "fields": [
+        {
+          "name": "beneficiary_name",
+          "labels": {
+            "eng": "Beneficiary name",
+            "fra": "Nom du bénéficiaire",
+            "ara": "اسم المستفيد"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.15,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Nom du bénéficiaire"
+        },
+        {
+          "name": "nin",
+          "labels": {
+            "eng": "National identification number (NIN)",
+            "fra": "Numéro d'identification nationale (NIN)",
+            "ara": "رقم التعريف الوطني"
+          },
+          "lang": "eng",
+          "validation": "nin",
+          "box": {
+            "x": 0.07,
+            "y": 0.223,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Numéro d'identification nationale (NIN)"
+        },
+        {
+          "name": "chifa_number",
+          "labels": {
+            "eng": "Chifa / insured number",
+            "fra": "N° d'immatriculé Chifa",
+            "ara": "رقم المؤمن له (الشفاء)"
+          },
+          "lang": "eng",
+          "validation": "matricule",
+          "box": {
+            "x": 0.07,
+            "y": 0.296,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "N° d'immatriculé Chifa"
+        },
+        {
+          "name": "date_of_birth",
+          "labels": {
+            "eng": "Date of birth",
+            "fra": "Date de naissance",
+            "ara": "تاريخ الولادة"
+          },
+          "lang": "eng",
+          "validation": "date_dz",
+          "box": {
+            "x": 0.07,
+            "y": 0.369,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Date de naissance"
+        },
+        {
+          "name": "issuing_body",
+          "labels": {
+            "eng": "Issuing body (CNAS agency)",
+            "fra": "Organisme émetteur (agence CNAS)",
+            "ara": "الهيئة المصدرة (وكالة CNAS)"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.442,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Organisme émetteur (agence CNAS)"
+        },
+        {
+          "name": "expiry_date",
+          "labels": {
+            "eng": "Expiry date",
+            "fra": "Date d'expiration",
+            "ara": "تاريخ الانتهاء"
+          },
+          "lang": "eng",
+          "validation": "date_dz",
+          "box": {
+            "x": 0.07,
+            "y": 0.515,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Date d'expiration"
+        }
+      ],
+      "predefined": true
+    },
+    {
+      "key": "cnas_certificate",
+      "category": "social",
+      "names": {
+        "eng": "CNAS Affiliation / Clearance Certificate",
+        "fra": "Attestation CNAS (Affiliation / Quitus)",
+        "ara": "شهادة الانخراط / البراءة CNAS"
+      },
+      "descriptions": {
+        "eng": "Algerian CNAS affiliation or clearance certificate.",
+        "fra": "Attestation d'affiliation ou quitus CNAS algérien.",
+        "ara": "شهادة الانخراط لدى CNAS."
+      },
+      "lang": "ara+fra",
+      "anchors": [
+        "\\bCNAS\\b",
+        "الصندوق\\s+الوطني\\s+للتأمينات\\s+الاجتماعية",
+        "affiliation\\s+CNAS|CNAS[^\\n]{0,40}(affiliation|clearance|attestation)",
+        "social\\s+security\\s+affiliation"
+      ],
+      "fields": [
+        {
+          "name": "employer_name",
+          "labels": {
+            "eng": "Employer name",
+            "fra": "Nom de l'employeur",
+            "ara": "اسم المستخدم"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.15,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Nom de l'employeur"
+        },
+        {
+          "name": "nif",
+          "labels": {
+            "eng": "Tax identification number (NIF)",
+            "fra": "Numéro d'identification fiscale (NIF)",
+            "ara": "رقم التعريف الجبائي"
+          },
+          "lang": "eng",
+          "validation": "nif",
+          "box": {
+            "x": 0.07,
+            "y": 0.223,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Numéro d'identification fiscale (NIF)"
+        },
+        {
+          "name": "nis",
+          "labels": {
+            "eng": "Statistical identification number (NIS)",
+            "fra": "Numéro d'identification statistique (NIS)",
+            "ara": "رقم التعريف الإحصائي"
+          },
+          "lang": "eng",
+          "validation": "nis",
+          "box": {
+            "x": 0.07,
+            "y": 0.296,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Numéro d'identification statistique (NIS)"
+        },
+        {
+          "name": "rc_number",
+          "labels": {
+            "eng": "Trade register number (RC)",
+            "fra": "Numéro du registre de commerce (RC)",
+            "ara": "رقم السجل التجاري"
+          },
+          "lang": "eng",
+          "validation": "rc",
+          "box": {
+            "x": 0.07,
+            "y": 0.369,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Numéro du registre de commerce (RC)"
+        },
+        {
+          "name": "affiliation_number",
+          "labels": {
+            "eng": "CNAS affiliation number",
+            "fra": "N° d'affiliation CNAS",
+            "ara": "رقم الانخراط CNAS"
+          },
+          "lang": "eng",
+          "validation": "matricule",
+          "box": {
+            "x": 0.07,
+            "y": 0.442,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "N° d'affiliation CNAS"
+        },
+        {
+          "name": "clearance_date",
+          "labels": {
+            "eng": "Clearance / issue date",
+            "fra": "Date de délivrance",
+            "ara": "تاريخ الشهادة"
+          },
+          "lang": "eng",
+          "validation": "date_dz",
+          "box": {
+            "x": 0.07,
+            "y": 0.515,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Date de délivrance"
+        },
+        {
+          "name": "expiry_date",
+          "labels": {
+            "eng": "Expiry date",
+            "fra": "Date d'expiration",
+            "ara": "تاريخ الانتهاء"
+          },
+          "lang": "eng",
+          "validation": "date_dz",
+          "box": {
+            "x": 0.07,
+            "y": 0.588,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Date d'expiration"
+        }
+      ],
+      "predefined": true
+    },
+    {
+      "key": "casnos_certificate",
+      "category": "social",
+      "names": {
+        "eng": "CASNOS Affiliation / Clearance Certificate",
+        "fra": "Attestation CASNOS (Affiliation / Quitus)",
+        "ara": "شهادة الانخراط / البراءة CASNOS"
+      },
+      "descriptions": {
+        "eng": "Algerian CASNOS affiliation or clearance certificate.",
+        "fra": "Attestation d'affiliation ou quitus CASNOS algérien.",
+        "ara": "شهادة الانخراط لدى CASNOS."
+      },
+      "lang": "ara+fra",
+      "anchors": [
+        "\\bCASNOS\\b",
+        "الصندوق\\s+الوطني\\s+للضمان\\s+الاجتماعي\\s+لغير\\s+الأجراء",
+        "CASNOS[^\\n]{0,40}(affiliation|attestation|clearance)"
+      ],
+      "fields": [
+        {
+          "name": "insured_name",
+          "labels": {
+            "eng": "Insured name",
+            "fra": "Nom de l'assuré",
+            "ara": "اسم المؤمن له"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.15,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Nom de l'assuré"
+        },
+        {
+          "name": "nin",
+          "labels": {
+            "eng": "National identification number (NIN)",
+            "fra": "Numéro d'identification nationale (NIN)",
+            "ara": "رقم التعريف الوطني"
+          },
+          "lang": "eng",
+          "validation": "nin",
+          "box": {
+            "x": 0.07,
+            "y": 0.223,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Numéro d'identification nationale (NIN)"
+        },
+        {
+          "name": "casnos_number",
+          "labels": {
+            "eng": "CASNOS number",
+            "fra": "N° CASNOS",
+            "ara": "رقم CASNOS"
+          },
+          "lang": "eng",
+          "validation": "matricule",
+          "box": {
+            "x": 0.07,
+            "y": 0.296,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "N° CASNOS"
+        },
+        {
+          "name": "activity",
+          "labels": {
+            "eng": "Activity",
+            "fra": "Activité",
+            "ara": "النشاط"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.369,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Activité"
+        },
+        {
+          "name": "affiliation_date",
+          "labels": {
+            "eng": "Affiliation date",
+            "fra": "Date d'affiliation",
+            "ara": "تاريخ الانخراط"
+          },
+          "lang": "eng",
+          "validation": "date_dz",
+          "box": {
+            "x": 0.07,
+            "y": 0.442,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Date d'affiliation"
+        },
+        {
+          "name": "expiry_date",
+          "labels": {
+            "eng": "Expiry date",
+            "fra": "Date d'expiration",
+            "ara": "تاريخ الانتهاء"
+          },
+          "lang": "eng",
+          "validation": "date_dz",
+          "box": {
+            "x": 0.07,
+            "y": 0.515,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Date d'expiration"
+        }
+      ],
+      "predefined": true
+    },
+    {
+      "key": "cacobatph_certificate",
+      "category": "social",
+      "names": {
+        "eng": "CACOBATPH Certificate",
+        "fra": "Certificat CACOBATPH",
+        "ara": "شهادة CACOBATPH"
+      },
+      "descriptions": {
+        "eng": "Algerian CACOBATPH certificate for construction/public-works employers.",
+        "fra": "Certificat CACOBATPH algérien.",
+        "ara": "شهادة CACOBATPH."
+      },
+      "lang": "ara+fra",
+      "anchors": [
+        "\\bCACOBATPH\\b",
+        "كاكوبات"
+      ],
+      "fields": [
+        {
+          "name": "company_name",
+          "labels": {
+            "eng": "Company name",
+            "fra": "Raison sociale",
+            "ara": "اسم الشركة"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.15,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Raison sociale"
+        },
+        {
+          "name": "nif",
+          "labels": {
+            "eng": "Tax identification number (NIF)",
+            "fra": "Numéro d'identification fiscale (NIF)",
+            "ara": "رقم التعريف الجبائي"
+          },
+          "lang": "eng",
+          "validation": "nif",
+          "box": {
+            "x": 0.07,
+            "y": 0.223,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Numéro d'identification fiscale (NIF)"
+        },
+        {
+          "name": "rc_number",
+          "labels": {
+            "eng": "Trade register number (RC)",
+            "fra": "Numéro du registre de commerce (RC)",
+            "ara": "رقم السجل التجاري"
+          },
+          "lang": "eng",
+          "validation": "rc",
+          "box": {
+            "x": 0.07,
+            "y": 0.296,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Numéro du registre de commerce (RC)"
+        },
+        {
+          "name": "certificate_number",
+          "labels": {
+            "eng": "Certificate number",
+            "fra": "Numéro du certificat",
+            "ara": "رقم الشهادة"
+          },
+          "lang": "eng",
+          "box": {
+            "x": 0.07,
+            "y": 0.369,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Numéro du certificat"
+        },
+        {
+          "name": "issue_date",
+          "labels": {
+            "eng": "Issue date",
+            "fra": "Date de délivrance",
+            "ara": "تاريخ الإصدار"
+          },
+          "lang": "eng",
+          "validation": "date_dz",
+          "box": {
+            "x": 0.07,
+            "y": 0.442,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Date de délivrance"
+        },
+        {
+          "name": "validity_date",
+          "labels": {
+            "eng": "Validity / expiry date",
+            "fra": "Date de validité",
+            "ara": "تاريخ الصلاحية"
+          },
+          "lang": "eng",
+          "validation": "date_dz",
+          "box": {
+            "x": 0.07,
+            "y": 0.515,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Date de validité"
+        }
+      ],
+      "predefined": true
+    },
+    {
+      "key": "payslip",
+      "category": "social",
+      "names": {
+        "eng": "Payslip (Fiche de Paie)",
+        "fra": "Fiche de Paie",
+        "ara": "كشف الراتب"
+      },
+      "descriptions": {
+        "eng": "Algerian payslip.",
+        "fra": "Fiche de paie algérienne.",
+        "ara": "كشف الراتب الجزائري."
+      },
+      "lang": "ara+fra",
+      "anchors": [
+        "fiche\\s+de\\s+paie",
+        "كشف\\s+الراتب",
+        "bulletin\\s+de\\s+paie",
+        "\\bpayslip\\b",
+        "salaire\\s+net"
+      ],
+      "fields": [
+        {
+          "name": "employee_name",
+          "labels": {
+            "eng": "Employee name",
+            "fra": "Nom de l'employé",
+            "ara": "اسم الموظف"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.15,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Nom de l'employé"
+        },
+        {
+          "name": "employee_number",
+          "labels": {
+            "eng": "Employee number",
+            "fra": "N° matricule",
+            "ara": "الرقم التسلسلي للموظف"
+          },
+          "lang": "eng",
+          "validation": "matricule",
+          "box": {
+            "x": 0.07,
+            "y": 0.223,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "N° matricule"
+        },
+        {
+          "name": "employer_name",
+          "labels": {
+            "eng": "Employer name",
+            "fra": "Nom de l'employeur",
+            "ara": "اسم المستخدم"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.296,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Nom de l'employeur"
+        },
+        {
+          "name": "pay_period",
+          "labels": {
+            "eng": "Pay period",
+            "fra": "Période de paie",
+            "ara": "فترة الراتب"
+          },
+          "lang": "fra",
+          "normalize": "french",
+          "box": {
+            "x": 0.07,
+            "y": 0.369,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Période de paie"
+        },
+        {
+          "name": "gross_salary",
+          "labels": {
+            "eng": "Gross salary",
+            "fra": "Salaire brut",
+            "ara": "الراتب الإجمالي"
+          },
+          "lang": "fra",
+          "normalize": "french",
+          "box": {
+            "x": 0.07,
+            "y": 0.442,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Salaire brut"
+        },
+        {
+          "name": "net_salary",
+          "labels": {
+            "eng": "Net salary",
+            "fra": "Salaire net",
+            "ara": "الراتب الصافي"
+          },
+          "lang": "fra",
+          "normalize": "french",
+          "box": {
+            "x": 0.07,
+            "y": 0.515,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Salaire net"
+        },
+        {
+          "name": "pay_date",
+          "labels": {
+            "eng": "Pay date",
+            "fra": "Date de paie",
+            "ara": "تاريخ الدفع"
+          },
+          "lang": "eng",
+          "validation": "date_dz",
+          "box": {
+            "x": 0.07,
+            "y": 0.588,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Date de paie"
+        }
+      ],
+      "predefined": true
+    },
+    {
+      "key": "rib_statement",
+      "category": "banking",
+      "names": {
+        "eng": "RIB/RIP Bank & Postal Account Statement",
+        "fra": "RIB/RIP — Relevé d'Identité Bancaire / Postal",
+        "ara": "كشف الهوية البنكية / البريدية (RIB/RIP)"
+      },
+      "descriptions": {
+        "eng": "Algerian RIB/RIP bank or postal account identification statement.",
+        "fra": "Relevé d'identité bancaire (RIB) ou postal (RIP) algérien.",
+        "ara": "كشف الهوية البنكية أو البريدية."
+      },
+      "lang": "ara+fra+eng",
+      "anchors": [
+        "\\bRIB\\b|\\bRIP\\b",
+        "كشف\\s+الحساب\\s+(البنكي|البريدي)",
+        "relev[eé]\\s+d['’]?identit[eé]\\s+(bancaire|postal)",
+        "bank\\s+account\\s+statement"
+      ],
+      "fields": [
+        {
+          "name": "account_holder",
+          "labels": {
+            "eng": "Account holder",
+            "fra": "Titulaire du compte",
+            "ara": "صاحب الحساب"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.15,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Titulaire du compte"
+        },
+        {
+          "name": "rib",
+          "labels": {
+            "eng": "RIB / RIP number (20 digits)",
+            "fra": "Numéro RIB / RIP (20 chiffres)",
+            "ara": "رقم RIB/RIP"
+          },
+          "lang": "eng",
+          "validation": "rib",
+          "box": {
+            "x": 0.07,
+            "y": 0.223,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Numéro RIB / RIP (20 chiffres)"
+        },
+        {
+          "name": "bank_name",
+          "labels": {
+            "eng": "Bank / postal operator",
+            "fra": "Banque / opérateur postal",
+            "ara": "البنك / المؤسسة البريدية"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.296,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Banque / opérateur postal"
+        },
+        {
+          "name": "account_number",
+          "labels": {
+            "eng": "Account number",
+            "fra": "Numéro de compte",
+            "ara": "رقم الحساب"
+          },
+          "lang": "eng",
+          "box": {
+            "x": 0.07,
+            "y": 0.369,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Numéro de compte"
+        },
+        {
+          "name": "statement_period",
+          "labels": {
+            "eng": "Statement period",
+            "fra": "Période du relevé",
+            "ara": "فترة الكشف"
+          },
+          "lang": "fra",
+          "normalize": "french",
+          "box": {
+            "x": 0.07,
+            "y": 0.442,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Période du relevé"
+        },
+        {
+          "name": "balance",
+          "labels": {
+            "eng": "Balance",
+            "fra": "Solde",
+            "ara": "الرصيد"
+          },
+          "lang": "fra",
+          "normalize": "french",
+          "box": {
+            "x": 0.07,
+            "y": 0.515,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Solde"
+        }
+      ],
+      "predefined": true
+    },
+    {
+      "key": "commercial_invoice",
+      "category": "banking",
+      "names": {
+        "eng": "Commercial Invoice",
+        "fra": "Facture Commerciale",
+        "ara": "فاتورة تجارية"
+      },
+      "descriptions": {
+        "eng": "Algerian commercial invoice.",
+        "fra": "Facture commerciale algérienne.",
+        "ara": "الفاتورة التجارية الجزائرية."
+      },
+      "lang": "ara+fra+eng",
+      "anchors": [
+        "\\bfacture\\b",
+        "فاتورة",
+        "commercial\\s+invoice",
+        "(total|montant)\\s+TTC",
+        "المبلغ\\s+الإجمالي"
+      ],
+      "fields": [
+        {
+          "name": "invoice_number",
+          "labels": {
+            "eng": "Invoice number",
+            "fra": "N° de facture",
+            "ara": "رقم الفاتورة"
+          },
+          "lang": "eng",
+          "box": {
+            "x": 0.07,
+            "y": 0.15,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "N° de facture"
+        },
+        {
+          "name": "invoice_date",
+          "labels": {
+            "eng": "Invoice date",
+            "fra": "Date de la facture",
+            "ara": "تاريخ الفاتورة"
+          },
+          "lang": "eng",
+          "validation": "date_dz",
+          "box": {
+            "x": 0.07,
+            "y": 0.223,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Date de la facture"
+        },
+        {
+          "name": "seller_name",
+          "labels": {
+            "eng": "Seller name",
+            "fra": "Nom du vendeur",
+            "ara": "اسم البائع"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.296,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Nom du vendeur"
+        },
+        {
+          "name": "seller_nif",
+          "labels": {
+            "eng": "Seller NIF",
+            "fra": "NIF du vendeur",
+            "ara": "رقم التعريف الجبائي للبائع"
+          },
+          "lang": "eng",
+          "validation": "nif",
+          "box": {
+            "x": 0.07,
+            "y": 0.369,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "NIF du vendeur"
+        },
+        {
+          "name": "buyer_name",
+          "labels": {
+            "eng": "Buyer name",
+            "fra": "Nom de l'acheteur",
+            "ara": "اسم المشتري"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.442,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Nom de l'acheteur"
+        },
+        {
+          "name": "total_ht",
+          "labels": {
+            "eng": "Total excl. VAT (HT)",
+            "fra": "Total HT",
+            "ara": "المبلغ بدون رسوم"
+          },
+          "lang": "fra",
+          "normalize": "french",
+          "box": {
+            "x": 0.07,
+            "y": 0.515,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Total HT"
+        },
+        {
+          "name": "vat",
+          "labels": {
+            "eng": "VAT",
+            "fra": "TVA",
+            "ara": "الضريبة على القيمة المضافة"
+          },
+          "lang": "fra",
+          "normalize": "french",
+          "box": {
+            "x": 0.07,
+            "y": 0.588,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "TVA"
+        },
+        {
+          "name": "total_ttc",
+          "labels": {
+            "eng": "Total incl. VAT (TTC)",
+            "fra": "Total TTC",
+            "ara": "المبلغ الإجمالي TTC"
+          },
+          "lang": "fra",
+          "normalize": "french",
+          "box": {
+            "x": 0.07,
+            "y": 0.661,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Total TTC"
+        }
+      ],
+      "predefined": true
+    },
+    {
+      "key": "vehicle_registration",
+      "category": "banking",
+      "names": {
+        "eng": "Vehicle Registration Card (Carte Grise)",
+        "fra": "Carte Grise — Certificat d'Immatriculation",
+        "ara": "بطاقة ترقيم المركبة (البطاقة الرمادية)"
+      },
+      "descriptions": {
+        "eng": "Algerian vehicle registration card (carte grise).",
+        "fra": "Certificat d'immatriculation (carte grise) algérien.",
+        "ara": "بطاقة ترقيم المركبة الجزائرية."
+      },
+      "lang": "ara+fra",
+      "anchors": [
+        "carte\\s+grise",
+        "البطاقة\\s+الرمادية|بطاقة\\s+الترقيم",
+        "certificat\\s+d['’]?immatriculation",
+        "vehicle\\s+registration\\s+card"
+      ],
+      "fields": [
+        {
+          "name": "registration_plate",
+          "labels": {
+            "eng": "Registration plate",
+            "fra": "N° d'immatriculation",
+            "ara": "رقم الترقيم"
+          },
+          "lang": "eng",
+          "validation": "plate",
+          "box": {
+            "x": 0.07,
+            "y": 0.15,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "N° d'immatriculation"
+        },
+        {
+          "name": "owner_name",
+          "labels": {
+            "eng": "Owner name",
+            "fra": "Nom du titulaire",
+            "ara": "اسم صاحب المركبة"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.223,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Nom du titulaire"
+        },
+        {
+          "name": "owner_nin",
+          "labels": {
+            "eng": "Owner NIN",
+            "fra": "NIN du titulaire",
+            "ara": "رقم التعريف الوطني للمالك"
+          },
+          "lang": "eng",
+          "validation": "nin",
+          "box": {
+            "x": 0.07,
+            "y": 0.296,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "NIN du titulaire"
+        },
+        {
+          "name": "vin",
+          "labels": {
+            "eng": "Vehicle identification number (VIN)",
+            "fra": "N° de série (VIN)",
+            "ara": "الرقم التسلسلي للمركبة (VIN)"
+          },
+          "lang": "eng",
+          "validation": "vin",
+          "box": {
+            "x": 0.07,
+            "y": 0.369,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "N° de série (VIN)"
+        },
+        {
+          "name": "vehicle_make",
+          "labels": {
+            "eng": "Make / model",
+            "fra": "Marque / modèle",
+            "ara": "العلامة / النوع"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.442,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Marque / modèle"
+        },
+        {
+          "name": "first_registration_date",
+          "labels": {
+            "eng": "First registration date",
+            "fra": "Date de 1re immatriculation",
+            "ara": "تاريخ أول تسجيل"
+          },
+          "lang": "eng",
+          "validation": "date_dz",
+          "box": {
+            "x": 0.07,
+            "y": 0.515,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Date de 1re immatriculation"
+        },
+        {
+          "name": "fuel",
+          "labels": {
+            "eng": "Fuel",
+            "fra": "Carburant",
+            "ara": "الوقود"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.588,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Carburant"
+        }
+      ],
+      "predefined": true
+    },
+    {
+      "key": "vehicle_inspection",
+      "category": "banking",
+      "names": {
+        "eng": "Vehicle Technical Inspection Certificate",
+        "fra": "Certificat de Contrôle Technique",
+        "ara": "شهادة المراقبة التقنية للمركبة"
+      },
+      "descriptions": {
+        "eng": "Algerian vehicle technical inspection certificate.",
+        "fra": "Certificat de contrôle technique de véhicule algérien.",
+        "ara": "شهادة المراقبة التقنية للمركبة."
+      },
+      "lang": "ara+fra",
+      "anchors": [
+        "contr[oô]le\\s+technique",
+        "المراقبة\\s+التقنية|الفحص\\s+التقني",
+        "visite\\s+technique",
+        "vehicle\\s+technical\\s+inspection"
+      ],
+      "fields": [
+        {
+          "name": "registration_plate",
+          "labels": {
+            "eng": "Registration plate",
+            "fra": "N° d'immatriculation",
+            "ara": "رقم الترقيم"
+          },
+          "lang": "eng",
+          "validation": "plate",
+          "box": {
+            "x": 0.07,
+            "y": 0.15,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "N° d'immatriculation"
+        },
+        {
+          "name": "owner_name",
+          "labels": {
+            "eng": "Owner name",
+            "fra": "Nom du titulaire",
+            "ara": "اسم صاحب المركبة"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.223,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Nom du titulaire"
+        },
+        {
+          "name": "vin",
+          "labels": {
+            "eng": "Vehicle identification number (VIN)",
+            "fra": "N° de série (VIN)",
+            "ara": "الرقم التسلسلي للمركبة (VIN)"
+          },
+          "lang": "eng",
+          "validation": "vin",
+          "box": {
+            "x": 0.07,
+            "y": 0.296,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "N° de série (VIN)"
+        },
+        {
+          "name": "inspection_centre",
+          "labels": {
+            "eng": "Inspection centre",
+            "fra": "Centre de contrôle technique",
+            "ara": "مركز المراقبة التقنية"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.369,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Centre de contrôle technique"
+        },
+        {
+          "name": "inspection_date",
+          "labels": {
+            "eng": "Inspection date",
+            "fra": "Date du contrôle",
+            "ara": "تاريخ المراقبة"
+          },
+          "lang": "eng",
+          "validation": "date_dz",
+          "box": {
+            "x": 0.07,
+            "y": 0.442,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Date du contrôle"
+        },
+        {
+          "name": "expiry_date",
+          "labels": {
+            "eng": "Expiry date",
+            "fra": "Date d'expiration",
+            "ara": "تاريخ الانتهاء"
+          },
+          "lang": "eng",
+          "validation": "date_dz",
+          "box": {
+            "x": 0.07,
+            "y": 0.515,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Date d'expiration"
+        },
+        {
+          "name": "result",
+          "labels": {
+            "eng": "Result",
+            "fra": "Résultat",
+            "ara": "النتيجة"
+          },
+          "lang": "ara+fra",
+          "normalize": "arabic",
+          "box": {
+            "x": 0.07,
+            "y": 0.588,
+            "width": 0.86,
+            "height": 0.055
+          },
+          "label": "Résultat"
+        }
+      ],
+      "predefined": true
+    }
+  ]
+}

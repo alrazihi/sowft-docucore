@@ -7,7 +7,7 @@
 (function (global) {
   "use strict";
 
-  const state = { zoneSets: [], error: null, formTemplates: [], paddle: null, proposal: null, ftError: null, ftResults: null };
+  const state = { zoneSets: [], error: null, formTemplates: [], paddle: null, proposal: null, ftError: null, ftResults: null, matchResults: null, matchError: null };
 
   async function load() {
     const root = document.getElementById("screen-root");
@@ -102,7 +102,17 @@
           <h6 class="mt-3">2 · Saved form templates</h6>
           <div id="ftList">${renderFormList()}</div>
 
-          <h6 class="mt-3">3 · Extract values with a template</h6>
+          <h6 class="mt-3">3 · Match a predefined Algerian template</h6>
+          <p class="small text-muted">Paste OCR text (Arabic, French, English, or bilingual AR-FR): the predefined Algerian templates seeded from <code>config/algerian-templates.json</code> are ranked by their trilingual anchor keywords.</p>
+          <div class="mb-2">
+            <label class="label">OCR text
+              <textarea class="textarea mono" id="ftMatchText" rows="3" placeholder="e.g. بطاقة التعريف الوطنية البيومترية — Carte d'identité nationale …"></textarea>
+            </label>
+          </div>
+          <button class="btn primary" id="ftMatchBtn">Match template</button>
+          <div id="ftMatchResults" class="mt-2">${renderMatchResults()}</div>
+
+          <h6 class="mt-3">4 · Extract values with a template</h6>
           <div class="mb-2">
             <label class="label">Document image
               <input class="input" id="ftExtractFile" type="file" accept=".png,.jpg,.jpeg,.tiff,.bmp">
@@ -124,6 +134,8 @@
     });
     root.querySelector("#ftDetectBtn").addEventListener("click", detectFormTemplate);
     root.querySelector("#ftExtractBtn").addEventListener("click", extractWithTemplate);
+    const matchBtn = root.querySelector("#ftMatchBtn");
+    if (matchBtn) matchBtn.addEventListener("click", matchTemplate);
     root.querySelectorAll("[data-ft-delete]").forEach((btn) => {
       btn.addEventListener("click", () => deleteFormTemplate(btn.dataset.ftDelete));
     });
@@ -142,11 +154,11 @@
           <tbody>
             ${state.zoneSets.map((s) => `
               <tr>
-                <td>${escapeHtml(s.name)}</td>
-                <td>${escapeHtml(s.description || "—")}</td>
+                <td>${escapeHtml(s.name)} ${s.predefined ? `<span class="badge info">Predefined</span>` : ""}${s.names && s.names.ara ? `<div class="small text-muted">${escapeHtml(s.names.ara)}</div>` : ""}</td>
+                <td>${escapeHtml(s.description || "—")}${s.category ? `<div class="small text-muted">${escapeHtml(s.category)}</div>` : ""}</td>
                 <td>${(s.zones || []).length}</td>
                 <td>${escapeHtml(s.updatedAt || "—")}</td>
-                <td><button class="btn sm danger" data-zs-delete="${escapeHtml(s.id)}">Delete</button></td>
+                <td>${s.predefined ? `<span class="small text-muted">Read-only</span>` : `<button class="btn sm danger" data-zs-delete="${escapeHtml(s.id)}">Delete</button>`}</td>
               </tr>`).join("")}
           </tbody>
         </table>
@@ -247,15 +259,16 @@
     return `
       <div class="table-responsive">
         <table class="table table-sm">
-          <thead><tr><th>Name</th><th>Fields</th><th>Source</th><th>Updated</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Name</th><th>Category</th><th>Fields</th><th>Source</th><th>Updated</th><th>Actions</th></tr></thead>
           <tbody>
             ${state.formTemplates.map((t) => `
               <tr>
-                <td>${escapeHtml(t.name)}</td>
+                <td>${escapeHtml(t.name)} ${t.predefined ? `<span class="badge info">Predefined</span>` : ""}${t.names && t.names.ara ? `<div class="small text-muted">${escapeHtml(t.names.ara)}</div>` : ""}</td>
+                <td>${escapeHtml(t.category || "—")}</td>
                 <td>${(t.fields || []).length}</td>
                 <td>${escapeHtml((t.source && t.source.engine) || "manual")}</td>
                 <td>${escapeHtml(t.updatedAt || "—")}</td>
-                <td><button class="btn sm danger" data-ft-delete="${escapeHtml(t.id)}">Delete</button></td>
+                <td>${t.predefined ? `<span class="small text-muted">Read-only</span>` : `<button class="btn sm danger" data-ft-delete="${escapeHtml(t.id)}">Delete</button>`}</td>
               </tr>`).join("")}
           </tbody>
         </table>
@@ -265,20 +278,59 @@
   function renderTemplateOptions() {
     if (!state.formTemplates.length) return `<option value="">— none saved —</option>`;
     return state.formTemplates
-      .map((t) => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}</option>`)
+      .map((t) => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}${t.predefined ? " (predefined)" : ""}${t.category ? ` — ${escapeHtml(t.category)}` : ""}</option>`)
       .join("");
+  }
+
+  function renderMatchResults() {
+    if (state.matchError) return `<div class="alert error">${escapeHtml(state.matchError)}</div>`;
+    const matches = state.matchResults;
+    if (!matches) return "";
+    if (!matches.length) return `<div class="alert unavailable">No predefined template matched that text.</div>`;
+    const rows = matches
+      .map((m) => `<tr><td>${escapeHtml(m.name)}${m.names && m.names.ara ? `<div class="small text-muted">${escapeHtml(m.names.ara)}</div>` : ""}</td><td>${escapeHtml(m.category || "—")}</td><td>${escapeHtml(m.lang || "—")}</td><td>${escapeHtml(Math.round((m.score || 0) * 100))}%</td><td>${escapeHtml((m.matchedAnchors || []).length)}</td></tr>`)
+      .join("");
+    return `
+      <div class="table-responsive">
+        <table class="table table-sm">
+          <thead><tr><th>Template</th><th>Category</th><th>Lang</th><th>Score</th><th>Anchors</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>`;
+  }
+
+  async function matchTemplate() {
+    const textEl = document.getElementById("ftMatchText");
+    const text = textEl ? textEl.value : "";
+    state.matchError = null;
+    state.matchResults = null;
+    if (!text.trim()) {
+      state.matchError = "Paste some OCR text first.";
+      await load();
+      return;
+    }
+    try {
+      const res = await global.API.postJson("/api/v1/form-templates/match", { text });
+      state.matchResults = res.matches || [];
+    } catch (err) {
+      state.matchError = err.message || "Matching failed";
+    }
+    await load();
+    // load() re-renders from state; restore the typed text for another try.
+    const restored = document.getElementById("ftMatchText");
+    if (restored) restored.value = text;
   }
 
   function renderExtractResults() {
     const res = state.ftResults;
     if (!res) return "";
     const rows = (res.fields || [])
-      .map((f) => `<tr><td><code>${escapeHtml(f.name)}</code></td><td>${escapeHtml(f.value || "—")}</td><td>${escapeHtml(f.found ? f.confidence : "—")}</td></tr>`)
+      .map((f) => `<tr><td><code>${escapeHtml(f.name)}</code></td><td>${escapeHtml(f.value || "—")}</td><td>${escapeHtml(f.found ? f.confidence : "—")}</td><td>${f.valid === true ? "✓" : f.valid === false ? "✗" : "—"}</td></tr>`)
       .join("");
     return `
       <div class="table-responsive">
         <table class="table table-sm">
-          <thead><tr><th>Field</th><th>Value</th><th>Conf.</th></tr></thead>
+          <thead><tr><th>Field</th><th>Value</th><th>Conf.</th><th>Valid</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
       </div>`;

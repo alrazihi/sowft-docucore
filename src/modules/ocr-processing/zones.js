@@ -38,6 +38,9 @@ function validateZone(zone, index) {
     width,
     height,
     ...(zone.lang ? { lang: String(zone.lang) } : {}),
+    ...(zone.labels && typeof zone.labels === "object" ? { labels: zone.labels } : {}),
+    ...(typeof zone.validation === "string" && zone.validation ? { validation: zone.validation } : {}),
+    ...(zone.normalize === "arabic" || zone.normalize === "french" ? { normalize: zone.normalize } : {}),
   };
 }
 
@@ -50,6 +53,21 @@ function validateZones(zones) {
 const zoneSets = new Map();
 let counter = 0;
 
+function readOnlyError(set) {
+  const err = new Error(`Predefined zone set '${set.name}' is read-only`);
+  err.status = 403;
+  return err;
+}
+
+function sanitizeLocalized(value) {
+  if (!value || typeof value !== "object") return null;
+  const out = {};
+  for (const loc of ["eng", "fra", "ara"]) {
+    if (typeof value[loc] === "string" && value[loc].trim()) out[loc] = value[loc].trim();
+  }
+  return Object.keys(out).length ? out : null;
+}
+
 function findByName(name) {
   const lower = String(name).toLowerCase();
   for (const set of zoneSets.values()) {
@@ -58,15 +76,22 @@ function findByName(name) {
   return null;
 }
 
-function createZoneSet({ name, zones, description } = {}) {
+function createZoneSet({ name, zones, description, names, category, lang, key, predefined } = {}, opts = {}) {
   if (typeof name !== "string" || !name.trim()) throw new Error("name is required");
   if (findByName(name)) throw new Error(`Zone set '${name}' already exists`);
   const validated = validateZones(zones);
+  const cleanNames = sanitizeLocalized(names);
+  const isPredefined = predefined === true && opts.allowPredefined === true;
   const now = new Date().toISOString();
   const set = {
     id: `zs_${++counter}`,
+    ...(key ? { key: String(key) } : {}),
     name: name.trim(),
+    ...(cleanNames ? { names: cleanNames } : {}),
     description: typeof description === "string" ? description : "",
+    ...(category ? { category: String(category) } : {}),
+    ...(lang ? { lang: String(lang) } : {}),
+    predefined: isPredefined,
     zones: validated,
     createdAt: now,
     updatedAt: now,
@@ -87,6 +112,7 @@ function getZoneSet(idOrName) {
 function updateZoneSet(idOrName, patch = {}) {
   const set = getZoneSet(idOrName);
   if (!set) return null;
+  if (set.predefined) throw readOnlyError(set);
   if (patch.name !== undefined) {
     if (typeof patch.name !== "string" || !patch.name.trim()) throw new Error("name is required");
     const clash = findByName(patch.name);
@@ -95,6 +121,9 @@ function updateZoneSet(idOrName, patch = {}) {
   }
   if (patch.zones !== undefined) set.zones = validateZones(patch.zones);
   if (patch.description !== undefined) set.description = String(patch.description);
+  if (patch.names !== undefined) set.names = sanitizeLocalized(patch.names) || undefined;
+  if (patch.category !== undefined) set.category = patch.category ? String(patch.category) : undefined;
+  if (patch.lang !== undefined) set.lang = patch.lang ? String(patch.lang) : undefined;
   set.updatedAt = new Date().toISOString();
   return set;
 }
@@ -102,6 +131,7 @@ function updateZoneSet(idOrName, patch = {}) {
 function deleteZoneSet(idOrName) {
   const set = getZoneSet(idOrName);
   if (!set) return false;
+  if (set.predefined) throw readOnlyError(set);
   zoneSets.delete(set.id);
   return true;
 }

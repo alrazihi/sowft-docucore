@@ -59,6 +59,30 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   containment). `GET /api/v1/paddle/status` reports availability.
   UI: Form Templates (PaddleOCR) panel in Zone Templates.
   Tests: `tests/paddle-form.test.js`.
+- **Predefined Algerian document templates** — 21 seeded templates
+  (`config/algerian-templates.json`, module
+  `src/modules/ocr-processing/algerian-templates.js`): identity/civil
+  status (CNIBE, biometric passport, driving licence, birth
+  certificate EC7/S12, family record book, residence), corporate/tax
+  (trade register RC, NIF card, NIS, tax clearance/extrait de rôle,
+  G50, articles of association), social security (Chifa card, CNAS,
+  CASNOS, CACOBATPH, payslip) and banking/vehicles (RIB/RIP statement,
+  commercial invoice, carte grise, technical inspection). Each carries
+  trilingual names/descriptions/labels (`ara`/`fra`/`eng`), anchor
+  regexes matched against Arabic-only/French-only/bilingual/English
+  OCR headers via `POST /api/v1/form-templates/match` (also returned as
+  `suggestions`/`matchedTemplate` by the PaddleOCR detect endpoint),
+  per-field language hints, format validations (NIN/NIF/NIS/RC/RIB
+  20-digit/dates DD/MM/YYYY or YYYY-MM-DD/VIN/plates) applied in
+  `POST /ocr/form-extract` as per-field `valid`, and Arabic/French
+  pipeline normalisation of text fields. Seeded at startup as
+  read-only `predefined: true` form templates **and** zone sets
+  (`SEED_PREDEFINED_TEMPLATES=false` disables; update/delete → HTTP
+  403), badged in the Zone Templates UI with a match tester.
+  `POST /ocr/form-extract` also accepts `autoMatch=true` to pick the
+  matched predefined template from the OCR text. CLI check:
+  `node scripts/seed-algerian-templates.js`. Tests:
+  `tests/algerian-templates.test.js`.
 
 ### Fixed
 

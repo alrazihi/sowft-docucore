@@ -18,6 +18,8 @@ const { detectTextZones } = require("./src/modules/ocr-processing/zone-detect");
 const zonesModule = require("./src/modules/ocr-processing/zones");
 const paddleModule = require("./src/modules/ocr-processing/paddle");
 const formTemplatesModule = require("./src/modules/ocr-processing/form-templates");
+const algerianTemplatesModule = require("./src/modules/ocr-processing/algerian-templates");
+algerianTemplatesModule.seedPredefinedTemplates({ formTemplatesModule, zonesModule });
 const { createOcrMetrics } = require("./src/modules/ocr-processing/metrics");
 const ocrMetrics = createOcrMetrics();
 const busyLangs = new Set();
@@ -524,7 +526,7 @@ app.get("/api", (req, res) => {
     status: "running",
     version: "v1",
     mode: "default",
-    endpoints: ["/health", "/api/v1/health", "/api/v1/metrics", "/api/v1/engines/health", "/ocr", "/ocr/batch", "/ocr/zones/detect", "/ocr/form-extract", "/api/v1/paddle/status", "/api/v1/form-templates", "/api/v1/form-templates/detect", "/auth/config", "/auth/login", "/auth/register", "/auth/me", "/auth/logout", "/api/v1/ocr/zone-sets", "/text/arabic/normalize", "/text/arabic/analyze", "/text/french/normalize", "/text/french/analyze"],
+    endpoints: ["/health", "/api/v1/health", "/api/v1/metrics", "/api/v1/engines/health", "/ocr", "/ocr/batch", "/ocr/zones/detect", "/ocr/form-extract", "/api/v1/paddle/status", "/api/v1/form-templates", "/api/v1/form-templates/detect", "/api/v1/form-templates/match", "/auth/config", "/auth/login", "/auth/register", "/auth/me", "/auth/logout", "/api/v1/ocr/zone-sets", "/text/arabic/normalize", "/text/arabic/analyze", "/text/french/normalize", "/text/french/analyze"],
     supportedLanguages: VALID_LANGUAGES,
     maxFileSize: `${MAX_FILE_SIZE / 1024 / 1024}MB`,
   });
@@ -866,13 +868,17 @@ app.put("/api/v1/ocr/zone-sets/:id", (req, res) => {
     if (!zoneSet) return res.status(404).json({ error: "Zone set not found" });
     res.json({ zoneSet });
   } catch (err) {
-    res.status(400).json({ error: err.message });
+    res.status(err.status || 400).json({ error: err.message });
   }
 });
 
 app.delete("/api/v1/ocr/zone-sets/:id", (req, res) => {
-  if (!zonesModule.deleteZoneSet(req.params.id)) {
-    return res.status(404).json({ error: "Zone set not found" });
+  try {
+    if (!zonesModule.deleteZoneSet(req.params.id)) {
+      return res.status(404).json({ error: "Zone set not found" });
+    }
+  } catch (err) {
+    return res.status(err.status || 400).json({ error: err.message });
   }
   res.status(204).send();
 });
@@ -928,7 +934,9 @@ app.post("/api/v1/form-templates/detect", uploadLimiter, upload.single("file"), 
     const detected = await paddleModule.detectWithPaddle(fs.readFileSync(req.file.path), { lang });
     const proposal = paddleModule.buildFormTemplate(detected.detections, { width: detected.width, height: detected.height });
     proposal.source = { ...proposal.source, lang, engine: "paddleocr" };
-    const body = { proposal, page: { width: detected.width, height: detected.height }, detections: detected.detections.length };
+    const detectedText = detected.detections.map((d) => d.text).join("\n");
+    const suggestions = algerianTemplatesModule.matchTemplates(detectedText, { limit: 3, formTemplatesModule });
+    const body = { proposal, page: { width: detected.width, height: detected.height }, detections: detected.detections.length, suggestions, matchedTemplate: suggestions[0] || null };
     if (req.body.save === "true") {
       const template = formTemplatesModule.createFormTemplateFromProposal({
         name: req.body.name,
@@ -964,6 +972,18 @@ app.get("/api/v1/form-templates", (req, res) => {
   res.json({ templates: formTemplatesModule.listFormTemplates() });
 });
 
+// Rank predefined Algerian templates against OCR text (anchors are
+// trilingual: Arabic-only, French-only, bilingual AR-FR, or English
+// headers all match). Registered before /:id so "match" is not an id.
+app.post("/api/v1/form-templates/match", (req, res) => {
+  const body = req.body || {};
+  const text = typeof body.text === "string" ? body.text : (typeof req.query.text === "string" ? req.query.text : "");
+  if (!text.trim()) return res.status(400).json({ error: "text is required" });
+  const limit = Number.isFinite(Number(body.limit)) && Number(body.limit) > 0 ? Math.min(Number(body.limit), 21) : 5;
+  const matches = algerianTemplatesModule.matchTemplates(text, { limit, formTemplatesModule });
+  res.json({ matches });
+});
+
 app.get("/api/v1/form-templates/:id", (req, res) => {
   const template = formTemplatesModule.getFormTemplate(req.params.id);
   if (!template) return res.status(404).json({ error: "Form template not found" });
@@ -976,13 +996,17 @@ app.put("/api/v1/form-templates/:id", (req, res) => {
     if (!template) return res.status(404).json({ error: "Form template not found" });
     res.json({ template });
   } catch (err) {
-    res.status(400).json({ error: err.message });
+    res.status(err.status || 400).json({ error: err.message });
   }
 });
 
 app.delete("/api/v1/form-templates/:id", (req, res) => {
-  if (!formTemplatesModule.deleteFormTemplate(req.params.id)) {
-    return res.status(404).json({ error: "Form template not found" });
+  try {
+    if (!formTemplatesModule.deleteFormTemplate(req.params.id)) {
+      return res.status(404).json({ error: "Form template not found" });
+    }
+  } catch (err) {
+    return res.status(err.status || 400).json({ error: err.message });
   }
   res.status(204).send();
 });
@@ -1004,8 +1028,10 @@ app.post("/ocr/form-extract", uploadLimiter, upload.single("file"), async (req, 
     }
 
     let template = null;
+    let matchedTemplate = null;
     const templateRef = req.body.templateId || req.body.template;
-    if (templateRef) {
+    const autoMatch = req.body.autoMatch === "true" || templateRef === "auto";
+    if (templateRef && templateRef !== "auto") {
       template = formTemplatesModule.getFormTemplate(String(templateRef));
       if (!template) {
         cleanup();
@@ -1019,12 +1045,12 @@ app.post("/ocr/form-extract", uploadLimiter, upload.single("file"), async (req, 
         cleanup();
         return res.status(parseErr.status || 400).json({ error: parseErr.message });
       }
-    } else {
+    } else if (!autoMatch) {
       cleanup();
-      return res.status(400).json({ error: "Provide templateId (saved template) or templateJson (inline fields)" });
+      return res.status(400).json({ error: "Provide templateId (saved template), templateJson (inline fields), or autoMatch=true (match a predefined Algerian template from the OCR text)" });
     }
 
-    const lang = req.body.lang || template.lang || "eng";
+    const lang = req.body.lang || (template && template.lang) || (autoMatch ? "ara+fra+eng" : "eng");
     const langError = validateLanguage(lang);
     if (langError) { cleanup(); return res.status(400).json({ error: langError }); }
 
@@ -1035,18 +1061,33 @@ app.post("/ocr/form-extract", uploadLimiter, upload.single("file"), async (req, 
     // template coordinates (no resize/rotate/padding distortion).
     jobToken = ocrMetrics.begin();
     const result = await api.runOcr(fileBuffer, lang);
-    const extracted = paddleModule.extractFields(template, result.words || [], { width: meta.width, height: meta.height });
+    if (!template && autoMatch) {
+      const matches = algerianTemplatesModule.matchTemplates(result.text || "", { limit: 1, formTemplatesModule });
+      if (!matches.length) {
+        ocrMetrics.success(jobToken, result.confidence || 0);
+        cleanup();
+        return res.status(400).json({ error: "No predefined Algerian template matched the OCR text" });
+      }
+      matchedTemplate = matches[0];
+      template = formTemplatesModule.getFormTemplate(matchedTemplate.name)
+        || algerianTemplatesModule.getCatalogTemplate(matchedTemplate.key);
+    }
+    const extracted = algerianTemplatesModule.enrichExtracted(
+      template,
+      paddleModule.extractFields(template, result.words || [], { width: meta.width, height: meta.height })
+    );
     ocrMetrics.success(jobToken, result.confidence || 0);
     await registerOcrDocument({
       title: req.file.originalname,
       lang,
       confidence: result.confidence || 0,
       text: result.text || "",
-      docType: "form",
-      metadata: { source: "form-extract", template: template.name },
+      docType: template.predefined ? (template.key || "predefined") : "form",
+      metadata: { source: "form-extract", template: template.name, category: template.category || null, templateKey: template.key || null },
     });
     res.json({
-      template: { id: template.id || null, name: template.name },
+      template: { id: template.id || null, name: template.name, key: template.key || null, category: template.category || null, predefined: !!template.predefined },
+      ...(matchedTemplate ? { matchedTemplate } : {}),
       lang,
       text: result.text || "",
       confidence: result.confidence || 0,
