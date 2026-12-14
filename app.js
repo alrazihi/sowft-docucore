@@ -18,6 +18,7 @@ const { rasterizePdfPages, pdfPageCount } = require("./src/modules/ocr-processin
 const duplicatesModule = require("./src/modules/document-repository/duplicates");
 const fieldValidationModule = require("./src/modules/ocr-processing/field-validation");
 const { createHotFolderService } = require("./src/modules/ingestion/hot-folder");
+const accountingExportModule = require("./src/modules/ocr-processing/accounting-export");
 const reviewWorkflowModule = require("./src/modules/review-workstation/workflow");
 const { applyPostProcessing, extractEntities } = require("./src/modules/ocr-processing/postprocess");
 const { detectTextZones } = require("./src/modules/ocr-processing/zone-detect");
@@ -705,7 +706,7 @@ async function ocrPdf(filePath, lang, arabicOptions, postOptions, preprocessOpti
   return { response, metricConfidence: meanConfidence, words: allWords };
 }
 
-const api = { runOcr, extractPdfText, repairPdfXref, getScheduler, buildOcrResponse, ocrPdf, rasterizePdfPages, pdfPageCount, preprocessImage, preprocessImageWithInfo, preprocessImageBuffer, applyPostProcessing, extractEntities, detectTextZones, zonesModule, paddleModule, formTemplatesModule, fieldValidationModule, ocrHotFolderFile, getHotFolderService, ocrMetrics, requestUsage, validateProductionSecrets, registerOcrDocument, userStore };
+const api = { runOcr, extractPdfText, repairPdfXref, getScheduler, buildOcrResponse, ocrPdf, rasterizePdfPages, pdfPageCount, preprocessImage, preprocessImageWithInfo, preprocessImageBuffer, applyPostProcessing, extractEntities, detectTextZones, zonesModule, paddleModule, formTemplatesModule, fieldValidationModule, accountingExportModule, ocrHotFolderFile, getHotFolderService, ocrMetrics, requestUsage, validateProductionSecrets, registerOcrDocument, userStore };
 
 app.get("/api/v1/hot-folder/status", (req, res) => {
   const service = getHotFolderService();
@@ -718,6 +719,61 @@ app.post("/api/v1/hot-folder/scan", async (req, res) => {
   if (!service) return res.status(404).json({ error: "Hot folder is not configured (set HOT_FOLDER_DIR)" });
   const summary = await service.scanOnce();
   return res.json({ summary, status: service.status() });
+});
+
+function sendAccountingExport(res, result, requestedFileName) {
+  const fileName = accountingExportModule.fileNameFor(requestedFileName, result.extension);
+  res.set({
+    "Content-Type": result.contentType,
+    "Content-Disposition": `attachment; filename="${fileName}"`,
+    "X-Export-Rows": String(result.rowCount),
+  });
+  return res.send(result.buffer);
+}
+
+// Accounting export (Bulk 5): POST renders caller-supplied extracted
+// documents through an explicit profile (or one derived from a form
+// template); GET renders documents already registered from
+// form-extract runs of a template (values persisted in
+// metadata.extractedFields) through the template-derived profile.
+app.post("/api/v1/accounting-export", async (req, res) => {
+  try {
+    const body = req.body || {};
+    let profile = body.profile || null;
+    if (body.templateId) {
+      const template = formTemplatesModule.getFormTemplate(String(body.templateId));
+      if (!template) return res.status(404).json({ error: `Form template '${body.templateId}' not found` });
+      if (!profile) profile = accountingExportModule.defaultProfileFromTemplate(template);
+    }
+    if (!profile) return res.status(400).json({ error: "Provide a profile ({ columns: [...] }) or a templateId to derive one from a form template" });
+    const result = await accountingExportModule.exportDocuments({ documents: body.documents, profile, format: body.format || "csv" });
+    return sendAccountingExport(res, result, body.filename);
+  } catch (err) {
+    return res.status(err.status || 400).json({ error: err.message });
+  }
+});
+
+app.get("/api/v1/accounting-export", async (req, res) => {
+  try {
+    const templateId = req.query.templateId || req.query.template;
+    if (!templateId) return res.status(400).json({ error: "templateId query parameter is required" });
+    const template = formTemplatesModule.getFormTemplate(String(templateId));
+    if (!template) return res.status(404).json({ error: `Form template '${templateId}' not found` });
+    const tenantId = String(req.query.tenantId || "default");
+    const docs = documentRepoModule.repository.listDocuments(tenantId, { limit: 10000, offset: 0 });
+    const documents = docs
+      .filter((d) => d && d.metadata && d.metadata.extractedFields && (d.metadata.template === template.name || (template.key && d.metadata.templateKey === template.key)))
+      .map((d) => ({ title: d.title, values: d.metadata.extractedFields }));
+    if (!documents.length) return res.status(404).json({ error: `No documents with extracted fields found for template '${template.name}'` });
+    const result = await accountingExportModule.exportDocuments({
+      documents,
+      profile: accountingExportModule.defaultProfileFromTemplate(template),
+      format: req.query.format || "csv",
+    });
+    return sendAccountingExport(res, result, req.query.filename);
+  } catch (err) {
+    return res.status(err.status || 400).json({ error: err.message });
+  }
 });
 
 // Optional local-dev convenience: when UI_DEV_API_KEY is set, seed this
@@ -1563,7 +1619,7 @@ app.post("/ocr/form-extract", uploadLimiter, upload.single("file"), async (req, 
       confidence: result.confidence || 0,
       text: result.text || "",
       docType: template.predefined ? (template.key || "predefined") : "form",
-      metadata: { source: "form-extract", template: template.name, category: template.category || null, templateKey: template.key || null, ...validationMetadata(formValidation.validation, formValidation.routing) },
+      metadata: { source: "form-extract", template: template.name, category: template.category || null, templateKey: template.key || null, extractedFields: extracted.values, ...validationMetadata(formValidation.validation, formValidation.routing) },
       fingerprint: formDup.fingerprint,
     });
     const formReviewTaskId = maybeCreateReviewTask(registeredForm && registeredForm.id, formValidation.routing);

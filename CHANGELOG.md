@@ -8,6 +8,24 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Bulk 5 — accounting export**
+  (`src/modules/ocr-processing/accounting-export.js`): extracted
+  form fields render through a column profile (field order, headers,
+  CSV delimiter default `;`, per-column `text|number|iso-date`
+  formatting) to CSV (UTF-8 BOM, CRLF, quoting), XML (sanitised,
+  deduped tags, escaped content) or XLSX (OpenXML via the existing
+  `jszip` dependency; `number` columns become real numeric cells).
+  `POST /api/v1/accounting-export` accepts documents in `values`,
+  `fields` array or field-map shape plus an explicit `profile`, or a
+  `templateId` deriving the profile from a form template (labels as
+  headers, date-validated fields as ISO dates); responses are file
+  downloads (`Content-Disposition`, `X-Export-Rows`). Form-extract
+  registrations now persist `metadata.extractedFields`, enabling
+  `GET /api/v1/accounting-export?templateId=…&format=csv|xml|xlsx`
+  to export a template's processed documents (404 when the template
+  is unknown or has no extracted documents). Generation is
+  stateless — schedule it by calling the endpoint externally.
+  Tests: `tests/accounting-export.test.js`.
 - **Bulk 4 — hot-folder ingestion**
   (`src/modules/ingestion/hot-folder.js`, wired in `app.js`):
   setting `HOT_FOLDER_DIR` starts a polling watcher on the default

@@ -86,6 +86,11 @@ Implemented today:
   copied), validated/routed/registered like uploads, then moved to
   `done/` or `error/` with a run log at
   `GET /api/v1/hot-folder/status`.
+- **Accounting export** — extracted form fields export to CSV
+  (BOM + `;`), XML or XLSX through a column profile (explicit, or
+  derived from a form template) via `POST /api/v1/accounting-export`,
+  or directly from a template's processed documents via
+  `GET /api/v1/accounting-export?templateId=…`.
 - **Structured field handling** — documents carry metadata, tags and
   `docType` categorization; corrections target named fields
   (e.g. `field_total`) with original-vs-corrected values preserved.

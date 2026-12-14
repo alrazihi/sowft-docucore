@@ -65,6 +65,18 @@ product can actually do today.
    accounting system. → **Bulk 5: accounting export** — mapped
    CSV/XLSX/XML exports from form-template fields with per-template
    column profiles and scheduled generation.
+   **Shipped:** `src/modules/ocr-processing/accounting-export.js`
+   renders extracted documents through a column profile (order,
+   headers, `;` CSV delimiter default, per-column `number`/`iso-date`
+   formatting) to CSV (BOM + CRLF), XML (sanitised tags) or XLSX
+   (jszip OpenXML, numeric cells for number columns). `POST
+   /api/v1/accounting-export` takes documents + an explicit profile
+   or a `templateId` (profile derived from the template's fields);
+   `GET /api/v1/accounting-export?templateId=…` exports documents
+   registered by form-extract runs of that template (values now
+   persisted as `metadata.extractedFields`). Generation is stateless,
+   so scheduling is external (call the endpoint from your scheduler).
+   **Next candidate is Bulk 6.**
 
 6. **Found documents can't be searched.** → **Bulk 6: full-text
    search** over extracted text with snippet highlighting, filters
@@ -96,8 +108,8 @@ product can actually do today.
 | 2 | Duplicate detection | Shipped |
 | 3 | Cross-field validation + confidence routing | Shipped |
 | 4 | Hot-folder ingestion | Shipped |
-| 5 | Accounting export (CSV/XLSX/XML) | Next candidate |
-| 6 | Full-text search | Proposed |
+| 5 | Accounting export (CSV/XLSX/XML) | Shipped |
+| 6 | Full-text search | Next candidate |
 | 7 | Mailbox (IMAP) ingestion | Proposed |
 | 8 | Per-tenant quotas/metering | Proposed |
 | 9 | Audit export + erasure | Proposed |
