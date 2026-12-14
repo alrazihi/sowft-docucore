@@ -129,6 +129,7 @@ function enrichExtracted(template, extracted) {
       ...(m.labels ? { labels: m.labels } : {}),
       ...(m.lang ? { lang: m.lang } : {}),
       ...(m.validation ? { validation: m.validation } : {}),
+      ...(m.confidenceThreshold != null ? { confidenceThreshold: m.confidenceThreshold } : {}),
       ...(m.normalize ? { normalize: m.normalize } : {}),
       rawValue,
       value: normalized.trim(),

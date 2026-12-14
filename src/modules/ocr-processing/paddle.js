@@ -391,6 +391,7 @@ function templateToZones(template) {
     ...(f.lang ? { lang: f.lang } : {}),
     ...(f.labels ? { labels: f.labels } : {}),
     ...(f.validation ? { validation: f.validation } : {}),
+    ...(f.confidenceThreshold != null ? { confidenceThreshold: f.confidenceThreshold } : {}),
     ...(f.normalize ? { normalize: f.normalize } : {}),
   }));
 }

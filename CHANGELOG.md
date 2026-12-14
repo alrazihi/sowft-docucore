@@ -8,6 +8,25 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Bulk 3 — cross-field validation + confidence routing**
+  (`src/modules/ocr-processing/field-validation.js`): every OCR
+  response (`/ocr` image/PDF/zones, `/ocr/batch`, `/ocr/form-extract`)
+  now carries `validation` — explainable checks (invoice arithmetic
+  total ≈ net + tax within `max(0.02, 0.1% of total)` tolerance, IBAN
+  mod-97, Algerian RIB key with warn-on-mismatch, due-after-issue
+  date order), each `pass|fail|warn|skip` with its inputs — and
+  `routing` (`auto-accept` vs `review`) decided from document
+  confidence (`OCR_REVIEW_MIN_CONFIDENCE`, default 70), per-field
+  confidences (`OCR_REVIEW_MIN_FIELD_CONFIDENCE`, default 75, with
+  per-template-field `confidenceThreshold` overrides now preserved by
+  the form-template schema) and validation failures. Structured
+  template fields win; gaps are filled by labelled EN/FR/AR invoice
+  extraction over the raw text (rate-aware, e.g. `TVA 19% : 190,00`).
+  Embedded-text PDFs (confidence 0 by convention) skip the
+  document-confidence check. Outcomes are stored in registration
+  metadata (`validationValid`, `route`, `routingReasons`), and with
+  `AUTO_CREATE_REVIEW_TASKS=true` routed documents get a review task
+  (`routing.reviewTaskId`). Tests: `tests/cross-field-validation.test.js`.
 - **Bulk 2 — duplicate detection** (`src/modules/document-repository/duplicates.js`):
   every document now carries a fingerprint (`metadata.fingerprint`):
   SHA-256 of the stored original bytes, SHA-256 of normalised

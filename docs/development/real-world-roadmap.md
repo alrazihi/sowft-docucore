@@ -38,11 +38,19 @@ product can actually do today.
    tolerance), IBAN mod-97, date logic (due after issue), per-field
    confidence routing into the review queue under template-defined
    thresholds.
+   **Shipped:** `src/modules/ocr-processing/field-validation.js`
+   attaches `validation` (invoice-arithmetic, iban-checksum, rib-key,
+   date-order checks with inputs) and `routing` (auto-accept/review
+   from document confidence, per-field confidences with template
+   `confidenceThreshold` overrides, and validation failures) to every
+   OCR response; outcomes persist in registration metadata and
+   `AUTO_CREATE_REVIEW_TASKS=true` queues a review task for routed
+   documents.
 
 4. **Manual upload bottlenecks.** Staff drag files into the UI.
    → **Bulk 4: hot-folder ingestion** — watch a directory, wait for
    stable files, OCR + route them, move processed files to done/
-   error folders with a run log.
+   error folders with a run log. **Next candidate.**
 
 5. **Results die in the app.** Finance needs CSV/Excel/XML in the
    accounting system. → **Bulk 5: accounting export** — mapped
@@ -77,8 +85,8 @@ product can actually do today.
 |---|---|---|
 | 1 | Scanned multi-page PDF OCR | Shipped |
 | 2 | Duplicate detection | Shipped |
-| 3 | Cross-field validation + confidence routing | Next candidate |
-| 4 | Hot-folder ingestion | Proposed |
+| 3 | Cross-field validation + confidence routing | Shipped |
+| 4 | Hot-folder ingestion | Next candidate |
 | 5 | Accounting export (CSV/XLSX/XML) | Proposed |
 | 6 | Full-text search | Proposed |
 | 7 | Mailbox (IMAP) ingestion | Proposed |

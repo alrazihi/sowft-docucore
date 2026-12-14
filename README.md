@@ -72,6 +72,15 @@ Implemented today:
   with explainable scores (`duplicates` response field,
   `GET /api/v1/documents/:id/duplicates`) to prevent double payment
   of the same invoice.
+- **Cross-field validation + confidence routing** — OCR responses
+  carry explainable `validation` checks (invoice arithmetic
+  total ≈ net + tax within tolerance, IBAN mod-97, Algerian RIB key,
+  due-after-issue date order; structured template fields win, raw
+  text fills gaps via EN/FR/AR label extraction) and a `routing`
+  decision (`auto-accept` vs `review`) from document/per-field
+  confidence plus validation failures, optionally auto-creating
+  review tasks (`AUTO_CREATE_REVIEW_TASKS=true`); thresholds via
+  `OCR_REVIEW_MIN_CONFIDENCE` / `OCR_REVIEW_MIN_FIELD_CONFIDENCE`.
 - **Structured field handling** — documents carry metadata, tags and
   `docType` categorization; corrections target named fields
   (e.g. `field_total`) with original-vs-corrected values preserved.

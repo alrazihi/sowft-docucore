@@ -16,6 +16,8 @@ const { processFrenchPipeline, containsFrench } = require("./src/frenchPipeline"
 const { preprocessImageBuffer } = require("./src/modules/ocr-processing/preprocess");
 const { rasterizePdfPages, pdfPageCount } = require("./src/modules/ocr-processing/pdf-raster");
 const duplicatesModule = require("./src/modules/document-repository/duplicates");
+const fieldValidationModule = require("./src/modules/ocr-processing/field-validation");
+const reviewWorkflowModule = require("./src/modules/review-workstation/workflow");
 const { applyPostProcessing, extractEntities } = require("./src/modules/ocr-processing/postprocess");
 const { detectTextZones } = require("./src/modules/ocr-processing/zone-detect");
 const zonesModule = require("./src/modules/ocr-processing/zones");
@@ -478,6 +480,48 @@ async function registerOcrDocument({ title, lang, confidence, text, docType = "d
   }
 }
 
+/**
+ * Cross-field validation + confidence routing (Bulk 3): attach
+ * `validation` (invoice arithmetic, IBAN/RIB checksums, date order)
+ * and `routing` (auto-accept vs review) to an OCR response. Best
+ * effort — failures are logged and never break OCR. `confidence`
+ * may be null to skip the document-level check (embedded-text PDFs
+ * report confidence 0 by convention).
+ */
+function attachValidation(response, { fields = null, confidence = null, fieldConfidences = null, fieldThresholds = null } = {}) {
+  try {
+    const validation = fieldValidationModule.validateExtractedDocument({ text: response && response.text ? response.text : "", fields });
+    const routing = fieldValidationModule.routeByConfidence({ confidence, fieldConfidences, fieldThresholds, validation });
+    if (response) {
+      response.validation = validation;
+      response.routing = routing;
+    }
+    return { validation, routing };
+  } catch (err) {
+    console.warn("Field validation failed:", err.message);
+    return { validation: null, routing: null };
+  }
+}
+
+function validationMetadata(validation, routing) {
+  return {
+    ...(validation ? { validationValid: validation.valid, validationSummary: validation.summary } : {}),
+    ...(routing ? { route: routing.route, routingReasons: routing.reasons } : {}),
+  };
+}
+
+/** Opt-in (AUTO_CREATE_REVIEW_TASKS=true): queue a human review task. */
+function maybeCreateReviewTask(documentId, routing) {
+  if (process.env.AUTO_CREATE_REVIEW_TASKS !== "true" || !documentId || !routing || routing.route !== "review") return null;
+  try {
+    const task = reviewWorkflowModule.workflow.createTask({ documentId, reviewer: "auto-routing" });
+    return task.id;
+  } catch (err) {
+    console.warn("Failed to auto-create review task:", err.message);
+    return null;
+  }
+}
+
 async function preprocessImageWithInfo(imagePath, options = {}) {
   return preprocessImageBuffer(fs.readFileSync(imagePath), options);
 }
@@ -602,7 +646,7 @@ async function ocrPdf(filePath, lang, arabicOptions, postOptions, preprocessOpti
   return { response, metricConfidence: meanConfidence, words: allWords };
 }
 
-const api = { runOcr, extractPdfText, repairPdfXref, getScheduler, buildOcrResponse, ocrPdf, rasterizePdfPages, pdfPageCount, preprocessImage, preprocessImageWithInfo, preprocessImageBuffer, applyPostProcessing, extractEntities, detectTextZones, zonesModule, paddleModule, formTemplatesModule, ocrMetrics, requestUsage, validateProductionSecrets, registerOcrDocument, userStore };
+const api = { runOcr, extractPdfText, repairPdfXref, getScheduler, buildOcrResponse, ocrPdf, rasterizePdfPages, pdfPageCount, preprocessImage, preprocessImageWithInfo, preprocessImageBuffer, applyPostProcessing, extractEntities, detectTextZones, zonesModule, paddleModule, formTemplatesModule, fieldValidationModule, ocrMetrics, requestUsage, validateProductionSecrets, registerOcrDocument, userStore };
 
 // Optional local-dev convenience: when UI_DEV_API_KEY is set, seed this
 // browser's API key (localStorage "sowftApiKey", read by js/api.js) so a
@@ -881,15 +925,18 @@ app.post("/ocr", uploadLimiter, upload.single("file"), async (req, res) => {
       ocrMetrics.success(jobToken, metricConfidence);
       const pdfDup = ocrDuplicates(req.file.path, response.text);
       response.duplicates = pdfDup.duplicates;
-      await registerOcrDocument({
+      const pdfValidation = attachValidation(response, { confidence: response.ocrMode === "raster" ? metricConfidence : null });
+      const registeredPdf = await registerOcrDocument({
         title: req.file.originalname,
         lang,
         confidence: metricConfidence,
         text: response.text,
         docType: "ocr-pdf",
-        metadata: { pages: response.pages, ocrMode: response.ocrMode },
+        metadata: { pages: response.pages, ocrMode: response.ocrMode, ...validationMetadata(pdfValidation.validation, pdfValidation.routing) },
         fingerprint: pdfDup.fingerprint,
       });
+      const pdfReviewTaskId = maybeCreateReviewTask(registeredPdf && registeredPdf.id, pdfValidation.routing);
+      if (pdfReviewTaskId) pdfValidation.routing.reviewTaskId = pdfReviewTaskId;
       sendOcrResponse(req, res, response, { idemKey, words });
     } else if (zoneRequest) {
       const fileBuffer = fs.readFileSync(req.file.path);
@@ -935,7 +982,14 @@ app.post("/ocr", uploadLimiter, upload.single("file"), async (req, res) => {
       ocrMetrics.success(jobToken, meanConfidence);
       const zoneDup = ocrDuplicates(req.file.path, assembled);
       full.duplicates = zoneDup.duplicates;
-      await registerOcrDocument({ title: req.file.originalname, lang, confidence: Math.round(meanConfidence * 10) / 10, text: assembled, docType: "ocr-image", metadata: { zones: zoneResults.length }, fingerprint: zoneDup.fingerprint });
+      const zoneValidation = attachValidation(full, {
+        confidence: Math.round(meanConfidence * 10) / 10,
+        fieldConfidences: Object.fromEntries(zoneResults.map((z) => [z.name, z.confidence])),
+        fieldThresholds: Object.fromEntries(zones.filter((z) => z.confidenceThreshold != null).map((z) => [z.name, z.confidenceThreshold])),
+      });
+      const registeredZone = await registerOcrDocument({ title: req.file.originalname, lang, confidence: Math.round(meanConfidence * 10) / 10, text: assembled, docType: "ocr-image", metadata: { zones: zoneResults.length, ...validationMetadata(zoneValidation.validation, zoneValidation.routing) }, fingerprint: zoneDup.fingerprint });
+      const zoneReviewTaskId = maybeCreateReviewTask(registeredZone && registeredZone.id, zoneValidation.routing);
+      if (zoneReviewTaskId) zoneValidation.routing.reviewTaskId = zoneReviewTaskId;
       sendOcrResponse(req, res, full, { idemKey, words: zoneResults.flatMap((z) => (Array.isArray(z.words) ? z.words : [])) });
     } else {
       const pre = await api.preprocessImageWithInfo(req.file.path, preprocessOptions);
@@ -948,7 +1002,10 @@ app.post("/ocr", uploadLimiter, upload.single("file"), async (req, res) => {
       ocrMetrics.success(jobToken, response.confidence);
       const imgDup = ocrDuplicates(req.file.path, response.text);
       response.duplicates = imgDup.duplicates;
-      await registerOcrDocument({ title: req.file.originalname, lang, confidence: response.confidence, text: response.text, docType: "ocr-image", fingerprint: imgDup.fingerprint });
+      const imgValidation = attachValidation(response, { confidence: response.confidence });
+      const registeredImg = await registerOcrDocument({ title: req.file.originalname, lang, confidence: response.confidence, text: response.text, docType: "ocr-image", metadata: { ...validationMetadata(imgValidation.validation, imgValidation.routing) }, fingerprint: imgDup.fingerprint });
+      const imgReviewTaskId = maybeCreateReviewTask(registeredImg && registeredImg.id, imgValidation.routing);
+      if (imgReviewTaskId) imgValidation.routing.reviewTaskId = imgReviewTaskId;
       sendOcrResponse(req, res, response, { idemKey, words: result.words });
     }
   } catch (err) {
@@ -1062,17 +1119,22 @@ app.post("/ocr/batch", uploadLimiter, upload.array("files", 10), async (req, res
       ocrMetrics.success(jobToken, metricConfidence);
       const batchDup = ocrDuplicates(file.path, response.text);
       response.duplicates = batchDup.duplicates;
-      await registerOcrDocument({
+      const batchValidation = attachValidation(response, { confidence: metricConfidence });
+      const registeredBatch = await registerOcrDocument({
         title: file.originalname,
         lang,
         confidence: metricConfidence,
         text: response.text,
         docType: ext === ".pdf" ? "ocr-pdf" : "ocr-image",
-        metadata: ext === ".pdf"
-          ? { source: "ocr-batch", pages: response.pages, ocrMode: response.ocrMode }
-          : { source: "ocr-batch" },
+        metadata: {
+          source: "ocr-batch",
+          ...(ext === ".pdf" ? { pages: response.pages, ocrMode: response.ocrMode } : {}),
+          ...validationMetadata(batchValidation.validation, batchValidation.routing),
+        },
         fingerprint: batchDup.fingerprint,
       });
+      const batchReviewTaskId = maybeCreateReviewTask(registeredBatch && registeredBatch.id, batchValidation.routing);
+      if (batchReviewTaskId) batchValidation.routing.reviewTaskId = batchReviewTaskId;
       results.push({ file: file.originalname, ...response });
     } catch (err) {
       ocrMetrics.failure(jobToken, err);
@@ -1416,15 +1478,24 @@ app.post("/ocr/form-extract", uploadLimiter, upload.single("file"), async (req, 
     );
     ocrMetrics.success(jobToken, result.confidence || 0);
     const formDup = ocrDuplicates(req.file.path, result.text || "");
-    await registerOcrDocument({
+    const formHolder = { text: result.text || "" };
+    const formValidation = attachValidation(formHolder, {
+      fields: extracted.values,
+      confidence: result.confidence || 0,
+      fieldConfidences: Object.fromEntries(extracted.fields.filter((f) => f.found).map((f) => [f.name, f.confidence])),
+      fieldThresholds: Object.fromEntries((template.fields || []).filter((f) => f.confidenceThreshold != null).map((f) => [f.name, f.confidenceThreshold])),
+    });
+    const registeredForm = await registerOcrDocument({
       title: req.file.originalname,
       lang,
       confidence: result.confidence || 0,
       text: result.text || "",
       docType: template.predefined ? (template.key || "predefined") : "form",
-      metadata: { source: "form-extract", template: template.name, category: template.category || null, templateKey: template.key || null },
+      metadata: { source: "form-extract", template: template.name, category: template.category || null, templateKey: template.key || null, ...validationMetadata(formValidation.validation, formValidation.routing) },
       fingerprint: formDup.fingerprint,
     });
+    const formReviewTaskId = maybeCreateReviewTask(registeredForm && registeredForm.id, formValidation.routing);
+    if (formReviewTaskId) formValidation.routing.reviewTaskId = formReviewTaskId;
     res.json({
       template: { id: template.id || null, name: template.name, key: template.key || null, category: template.category || null, predefined: !!template.predefined },
       ...(matchedTemplate ? { matchedTemplate } : {}),
@@ -1434,6 +1505,8 @@ app.post("/ocr/form-extract", uploadLimiter, upload.single("file"), async (req, 
       values: extracted.values,
       fields: extracted.fields,
       duplicates: formDup.duplicates,
+      validation: formValidation.validation,
+      routing: formValidation.routing,
     });
   } catch (err) {
     if (jobToken) ocrMetrics.failure(jobToken, err);

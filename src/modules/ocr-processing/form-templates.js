@@ -34,6 +34,9 @@ function validateField(field, index) {
     }
   }
   const normalize = field.normalize === "arabic" || field.normalize === "french" ? field.normalize : null;
+  const confidenceThreshold = field.confidenceThreshold != null && field.confidenceThreshold !== "" && Number.isFinite(Number(field.confidenceThreshold))
+    ? Math.min(100, Math.max(0, Number(field.confidenceThreshold)))
+    : null;
   return {
     name: field.name.trim(),
     ...(field.label ? { label: String(field.label) } : labels.fra ? { label: labels.fra } : labels.eng ? { label: labels.eng } : {}),
@@ -41,6 +44,7 @@ function validateField(field, index) {
     box: { x, y, width, height },
     ...(field.lang ? { lang: String(field.lang) } : {}),
     ...(typeof field.validation === "string" && field.validation ? { validation: field.validation } : {}),
+    ...(confidenceThreshold != null ? { confidenceThreshold } : {}),
     ...(normalize ? { normalize } : {}),
   };
 }
