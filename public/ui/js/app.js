@@ -71,12 +71,16 @@
     const navEl = document.getElementById("nav");
     if (navEl) {
       navEl.innerHTML = NAV.map((n) => `
-        <div class="ds-nav-item ${n.id === baseId ? "active" : ""}" data-nav="${n.id}">
+        <div class="ds-nav-item ${n.id === baseId ? "active" : ""}" data-nav="${n.id}" title="${n.label}">
           <svg class="icon nav-icon" aria-hidden="true"><use href="#${n.icon || "i-grid"}"/></svg>
           <span class="ds-nav-label">${n.label}</span>
         </div>`).join("");
       navEl.querySelectorAll(".ds-nav-item").forEach((el) => {
-        el.addEventListener("click", () => { location.hash = "#/" + el.dataset.nav; });
+        el.addEventListener("click", () => {
+          const shellEl = document.getElementById("shell");
+          if (shellEl) shellEl.classList.remove("nav-open");
+          location.hash = "#/" + el.dataset.nav;
+        });
       });
     }
 
@@ -94,6 +98,34 @@
   }
 
     function init() {
+      // Sidebar collapse: collapsed (icon rail) by default for more
+      // workspace; the header toggle expands it and the preference
+      // persists per browser. On narrow screens the same button
+      // toggles the off-canvas nav instead.
+      const shell = document.getElementById("shell");
+      const sidebarToggle = document.getElementById("sidebarToggle");
+      const SIDEBAR_KEY = "sowftSidebarCollapsed";
+      function applySidebarPref() {
+        if (!shell) return;
+        let collapsed = true;
+        try { collapsed = localStorage.getItem(SIDEBAR_KEY) !== "0"; } catch (e) { /* default collapsed */ }
+        shell.classList.toggle("collapsed", collapsed);
+        if (sidebarToggle) sidebarToggle.setAttribute("aria-expanded", String(!collapsed));
+      }
+      if (sidebarToggle && shell) {
+        sidebarToggle.addEventListener("click", () => {
+          if (window.innerWidth <= 900) {
+            shell.classList.toggle("nav-open");
+            return;
+          }
+          const next = !shell.classList.contains("collapsed");
+          shell.classList.toggle("collapsed", next);
+          sidebarToggle.setAttribute("aria-expanded", String(!next));
+          try { localStorage.setItem(SIDEBAR_KEY, next ? "1" : "0"); } catch (e) { /* ignore */ }
+        });
+      }
+      applySidebarPref();
+
       // Theme toggle
       const themeToggle = document.getElementById("themeToggle");
       if (themeToggle) {

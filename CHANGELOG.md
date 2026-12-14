@@ -62,6 +62,12 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Sidebar collapsed by default** — the shell now starts in the
+  64px icon rail (nav labels hidden, hover tooltips via `title`) for
+  more workspace; the header chevron toggle expands it to 252px and
+  the choice persists per browser (`sowftSidebarCollapsed`). On
+  narrow screens (≤900px) the same button toggles the off-canvas nav,
+  which now also closes after picking a destination.
 - **Overview dashboard wiring (v1 alignment, metrics, engine health,
   activity)** — `GET /api` now reports `version: "v1"` and
   `mode: "default"` (was missing/`legacy`, shown as "v0 / ok

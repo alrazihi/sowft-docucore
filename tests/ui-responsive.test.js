@@ -51,4 +51,24 @@ describe("responsive UI rules", () => {
   it("form controls never exceed their container", () => {
     assert.match(css, /\.card select,\s*\.card textarea\s*\{[^}]*max-width:\s*100%/);
   });
+
+  it("sidebar is collapsed by default with a persisted toggle", () => {
+    const read = (rel) => fs.readFileSync(path.join(__dirname, "..", rel), "utf8");
+    const appJs = read("public/ui/js/app.js");
+    const indexHtml = read("public/ui/index.html");
+
+    // Toggle button in the header, chevron icon from the sprite.
+    assert.match(indexHtml, /id="sidebarToggle"/);
+    // Default collapsed (anything but explicit "0" preference), persisted.
+    assert.match(appJs, /localStorage\.getItem\(SIDEBAR_KEY\) !== "0"/);
+    assert.match(appJs, /classList\.toggle\("collapsed", collapsed\)/);
+    assert.match(appJs, /localStorage\.setItem\(SIDEBAR_KEY/);
+    // Narrow screens: button toggles the off-canvas nav instead.
+    assert.match(appJs, /innerWidth <= 900/);
+    assert.match(appJs, /classList\.toggle\("nav-open"\)/);
+    // Rail items keep accessible names via title tooltips.
+    assert.match(appJs, /title="\$\{n\.label\}"/);
+    // Collapsed rail alignment rules exist.
+    assert.match(css, /\.ds-shell\.collapsed \.ds-nav-item\s*\{[^}]*justify-content:\s*center/);
+  });
 });
