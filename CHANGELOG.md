@@ -8,6 +8,20 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Bulk 1 — scanned multi-page PDF OCR** (`src/modules/ocr-processing/pdf-raster.js`):
+  image-only PDFs (the standard scanned-invoice case) previously
+  returned empty text because extraction is embedded-text-only. They
+  are now rasterised page by page with MuPDF (new `mupdf` dependency,
+  lazy ESM import with graceful degradation) and OCR'd through the
+  normal preprocess pipeline on both `POST /ocr` and `POST /ocr/batch`.
+  Responses gain `ocrMode` (`embedded` fast path unchanged for text
+  PDFs, `raster` for scanned), the real page count (previously always
+  1), per-page `pageResults` (confidence + text length), mean
+  confidence over raster pages, and `truncated: true` when the
+  `PDF_OCR_MAX_PAGES` cap (default 10, `PDF_RASTER_SCALE` default 2)
+  cuts the document short; TSV output now carries the real page
+  number. Roadmap: `docs/development/real-world-roadmap.md`. Tests:
+  `tests/pdf-raster-ocr.test.js`.
 - **Enterprise operations batch (20 features)** — observability,
   integrity and deployment hardening across the default entry point:
   Prometheus text exposition at `GET /api/v1/metrics/prometheus`

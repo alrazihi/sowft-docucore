@@ -14,6 +14,7 @@ require("dotenv").config();
 const { processArabicPipeline, tokenizeArabicText, containsArabic, detectTextDirection } = require("./src/arabicPipeline");
 const { processFrenchPipeline, containsFrench } = require("./src/frenchPipeline");
 const { preprocessImageBuffer } = require("./src/modules/ocr-processing/preprocess");
+const { rasterizePdfPages, pdfPageCount } = require("./src/modules/ocr-processing/pdf-raster");
 const { applyPostProcessing, extractEntities } = require("./src/modules/ocr-processing/postprocess");
 const { detectTextZones } = require("./src/modules/ocr-processing/zone-detect");
 const zonesModule = require("./src/modules/ocr-processing/zones");
@@ -73,6 +74,8 @@ const MAX_FILE_SIZE = parseInt(process.env.MAX_FILE_SIZE || "10485760", 10);
 const MIN_FILE_SIZE = parseInt(process.env.MIN_FILE_SIZE || "1024", 10);
 const DEFAULT_CONFIDENCE_THRESHOLD = parseInt(process.env.CONFIDENCE_THRESHOLD || "60", 10);
 const OCR_TIMEOUT_MS = parseInt(process.env.OCR_TIMEOUT_MS || "120000", 10);
+const PDF_OCR_MAX_PAGES = parseInt(process.env.PDF_OCR_MAX_PAGES || "10", 10);
+const PDF_RASTER_SCALE = parseFloat(process.env.PDF_RASTER_SCALE || "2");
 const RATE_LIMIT_MAX = parseInt(process.env.RATE_LIMIT_MAX || "20", 10);
 const RATE_LIMIT_WINDOW_MS = parseInt(process.env.RATE_LIMIT_WINDOW_MS || "900000", 10);
 const CORS_ORIGINS = process.env.CORS_ORIGINS
@@ -506,7 +509,79 @@ function buildOcrResponse(result, lang, arabicOptions = {}, postOptions = {}, pr
   return response;
 }
 
-const api = { runOcr, extractPdfText, repairPdfXref, getScheduler, buildOcrResponse, preprocessImage, preprocessImageWithInfo, preprocessImageBuffer, applyPostProcessing, extractEntities, detectTextZones, zonesModule, paddleModule, formTemplatesModule, ocrMetrics, requestUsage, validateProductionSecrets, registerOcrDocument, userStore };
+/**
+ * OCR a PDF upload. Text PDFs keep the exact embedded-text fast path
+ * (ocrMode "embedded", real page count when available). Scanned,
+ * image-only PDFs — the common company case — are rasterised page by
+ * page (MuPDF) and OCR'd through the normal preprocess pipeline
+ * (ocrMode "raster"), capped at PDF_OCR_MAX_PAGES pages with a
+ * truncated flag. Returns the ready-to-send response plus the mean
+ * confidence for metrics (null on the embedded path, as before) and
+ * the flattened word list (page-annotated) for TSV output.
+ */
+async function ocrPdf(filePath, lang, arabicOptions, postOptions, preprocessOptions, psm) {
+  const pdfText = await api.extractPdfText(filePath);
+  if ((pdfText || "").trim()) {
+    const response = api.buildOcrResponse({ text: pdfText, confidence: 0, words: [] }, lang, arabicOptions, postOptions);
+    response.pages = (await pdfPageCount(fs.readFileSync(filePath))) || Math.max(1, pdfText.split("\f").length);
+    response.ocrMode = "embedded";
+    return { response, metricConfidence: null, words: [] };
+  }
+
+  const fileBuffer = fs.readFileSync(filePath);
+  const raster = await rasterizePdfPages(repairPdfXref(fileBuffer) || fileBuffer, {
+    maxPages: PDF_OCR_MAX_PAGES,
+    scale: PDF_RASTER_SCALE,
+  });
+  if (!raster.available || !raster.pages.length) {
+    const response = api.buildOcrResponse({ text: "", confidence: 0, words: [] }, lang, arabicOptions, postOptions);
+    response.pages = raster.pageCount || 1;
+    response.ocrMode = "embedded-only";
+    response.pageResults = [];
+    if (!raster.available) response.rasterUnavailable = true;
+    if (raster.error) response.pdfError = raster.error;
+    return { response, metricConfidence: null, words: [] };
+  }
+
+  const pageResults = [];
+  const texts = [];
+  const allWords = [];
+  const stepsAll = [];
+  let confidenceSum = 0;
+  let confidenceCount = 0;
+  for (const rasterPage of raster.pages) {
+    const pre = await preprocessImageBuffer(rasterPage.png, preprocessOptions);
+    const result = await runOcr(pre.buffer, lang, psm);
+    const pageResponse = api.buildOcrResponse(result, lang, arabicOptions, postOptions, {
+      steps: pre.steps,
+      skewAngle: pre.skewAngle,
+      ...(psm != null ? { psm } : {}),
+    });
+    texts.push(pageResponse.text);
+    if (Number.isFinite(result.confidence)) {
+      confidenceSum += result.confidence;
+      confidenceCount += 1;
+    }
+    (result.words || []).forEach((w) => allWords.push({ ...w, page: rasterPage.page }));
+    pageResults.push({ page: rasterPage.page, confidence: result.confidence || 0, textLength: (pageResponse.text || "").length });
+    stepsAll.push(...(pre.steps || []));
+  }
+  const meanConfidence = confidenceCount ? Math.round((confidenceSum / confidenceCount) * 10) / 10 : 0;
+  const response = api.buildOcrResponse(
+    { text: texts.join("\n\n"), confidence: meanConfidence, words: allWords },
+    lang,
+    arabicOptions,
+    postOptions,
+    { steps: stepsAll, ...(psm != null ? { psm } : {}) }
+  );
+  response.pages = raster.pageCount;
+  response.ocrMode = "raster";
+  response.pageResults = pageResults;
+  if (raster.truncated) response.truncated = true;
+  return { response, metricConfidence: meanConfidence, words: allWords };
+}
+
+const api = { runOcr, extractPdfText, repairPdfXref, getScheduler, buildOcrResponse, ocrPdf, rasterizePdfPages, pdfPageCount, preprocessImage, preprocessImageWithInfo, preprocessImageBuffer, applyPostProcessing, extractEntities, detectTextZones, zonesModule, paddleModule, formTemplatesModule, ocrMetrics, requestUsage, validateProductionSecrets, registerOcrDocument, userStore };
 
 // Optional local-dev convenience: when UI_DEV_API_KEY is set, seed this
 // browser's API key (localStorage "sowftApiKey", read by js/api.js) so a
@@ -655,7 +730,7 @@ function wordsToTsv(words) {
     if (prevY !== null && Math.abs(y - prevY) > 50) lineNo += 1;
     prevY = y;
     const conf = Number.isFinite(w.confidence) ? Math.round(w.confidence) : -1;
-    lines.push([5, 1, 1, 1, lineNo, i + 1, Math.round(b.x0 || 0), Math.round(b.y0 || 0), Math.round((b.x1 || 0) - (b.x0 || 0)), Math.round((b.y1 || 0) - (b.y0 || 0)), conf, String(w.text || "").replace(/[\t\r\n]+/g, " ")].join("\t"));
+    lines.push([5, w.page || 1, 1, 1, lineNo, i + 1, Math.round(b.x0 || 0), Math.round(b.y0 || 0), Math.round((b.x1 || 0) - (b.x0 || 0)), Math.round((b.y1 || 0) - (b.y0 || 0)), conf, String(w.text || "").replace(/[\t\r\n]+/g, " ")].join("\t"));
   });
   return lines.join("\n") + "\n";
 }
@@ -779,15 +854,19 @@ app.post("/ocr", uploadLimiter, upload.single("file"), async (req, res) => {
     const ext = path.extname(req.file.originalname).toLowerCase();
     if (ext === ".pdf") {
       if (zoneRequest) {
-        throw httpError(400, "Zones require a raster image upload; PDF uploads use embedded-text extraction");
+        throw httpError(400, "Zones require a raster image upload; PDF uploads are OCR'd whole (embedded text, or scanned pages rasterised)");
       }
-      const pdfText = await api.extractPdfText(req.file.path);
-      const fakeResult = { text: pdfText, confidence: 0, words: [] };
-      const response = api.buildOcrResponse(fakeResult, lang, arabicOptions, postOptions);
-      response.pages = 1;
-      ocrMetrics.success(jobToken, null);
-      await registerOcrDocument({ title: req.file.originalname, lang, confidence: null, text: response.text, docType: "ocr-pdf" });
-      sendOcrResponse(req, res, response, { idemKey });
+      const { response, metricConfidence, words } = await ocrPdf(req.file.path, lang, arabicOptions, postOptions, preprocessOptions, psm);
+      ocrMetrics.success(jobToken, metricConfidence);
+      await registerOcrDocument({
+        title: req.file.originalname,
+        lang,
+        confidence: metricConfidence,
+        text: response.text,
+        docType: "ocr-pdf",
+        metadata: { pages: response.pages, ocrMode: response.ocrMode },
+      });
+      sendOcrResponse(req, res, response, { idemKey, words });
     } else if (zoneRequest) {
       const fileBuffer = fs.readFileSync(req.file.path);
       let zones;
@@ -939,26 +1018,29 @@ app.post("/ocr/batch", uploadLimiter, upload.array("files", 10), async (req, res
 
     try {
       const ext = path.extname(file.originalname).toLowerCase();
-      let result;
-      let processingInfo = null;
+      let response;
+      let metricConfidence;
       if (ext === ".pdf") {
-        const pdfText = await api.extractPdfText(file.path);
-        result = { text: pdfText, confidence: 0, words: [] };
+        const pdfResult = await ocrPdf(file.path, lang, arabicOptions, postOptions, preprocessOptions, psm);
+        response = pdfResult.response;
+        metricConfidence = pdfResult.metricConfidence;
       } else {
         const pre = await api.preprocessImageWithInfo(file.path, preprocessOptions);
-        result = await api.runOcr(pre.buffer, lang, psm);
-        processingInfo = { steps: pre.steps, skewAngle: pre.skewAngle, ...(psm != null ? { psm } : {}) };
+        const result = await api.runOcr(pre.buffer, lang, psm);
+        const processingInfo = { steps: pre.steps, skewAngle: pre.skewAngle, ...(psm != null ? { psm } : {}) };
+        response = api.buildOcrResponse(result, lang, arabicOptions, postOptions, processingInfo);
+        metricConfidence = response.confidence;
       }
-      const response = api.buildOcrResponse(result, lang, arabicOptions, postOptions, processingInfo);
-      if (ext === ".pdf") response.pages = 1;
-      ocrMetrics.success(jobToken, ext === ".pdf" ? null : response.confidence);
+      ocrMetrics.success(jobToken, metricConfidence);
       await registerOcrDocument({
         title: file.originalname,
         lang,
-        confidence: ext === ".pdf" ? null : response.confidence,
+        confidence: metricConfidence,
         text: response.text,
         docType: ext === ".pdf" ? "ocr-pdf" : "ocr-image",
-        metadata: { source: "ocr-batch" },
+        metadata: ext === ".pdf"
+          ? { source: "ocr-batch", pages: response.pages, ocrMode: response.ocrMode }
+          : { source: "ocr-batch" },
       });
       results.push({ file: file.originalname, ...response });
     } catch (err) {

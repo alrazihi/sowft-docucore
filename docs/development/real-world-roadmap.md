@@ -1,0 +1,81 @@
+# Real-world OCR roadmap
+
+Prioritised feature bulks based on recurring pains in companies that
+process documents at volume (accounts payable, HR, logistics, public
+administration). Each bulk is built, tested, committed and shipped
+before the next is suggested, so the list stays grounded in what the
+product can actually do today.
+
+## The pains, in order
+
+1. **Scanned PDFs return no text.** Most companies receive invoices
+   and forms as image-only PDF scans. Embedded-text extraction alone
+   (the previous behaviour) yields empty results for them.
+   → **Bulk 1 (this shipment): multi-page scanned-PDF OCR** —
+   rasterise each page (MuPDF, WASM: `src/modules/ocr-processing/pdf-raster.js`),
+   OCR per page through the normal preprocess/runOcr pipeline, and
+   return combined text with per-page results, page count, mean
+   confidence and truncation flags (`PDF_OCR_MAX_PAGES`,
+   `PDF_RASTER_SCALE`). Text-PDFs keep the exact embedded-text fast
+   path (`ocrMode: "embedded"`); scanned files report
+   `ocrMode: "raster"`.
+
+2. **The same invoice gets paid twice.** Duplicate submissions via
+   email, portal and paper. → **Bulk 2: duplicate detection** —
+   file SHA-256 + normalised extracted-text fingerprint + vendor /
+   invoice-number / total similarity on registration, with a
+   `duplicateOf` warning surfaced in responses and a duplicates queue.
+
+3. **Wrong numbers pass silently.** OCR reads are trusted even when
+   arithmetic or identifier checksums fail. → **Bulk 3: cross-field
+   validation** — invoice consistency (total ≈ net + tax within
+   tolerance), IBAN mod-97, date logic (due after issue), per-field
+   confidence routing into the review queue under template-defined
+   thresholds.
+
+4. **Manual upload bottlenecks.** Staff drag files into the UI.
+   → **Bulk 4: hot-folder ingestion** — watch a directory, wait for
+   stable files, OCR + route them, move processed files to done/
+   error folders with a run log.
+
+5. **Results die in the app.** Finance needs CSV/Excel/XML in the
+   accounting system. → **Bulk 5: accounting export** — mapped
+   CSV/XLSX/XML exports from form-template fields with per-template
+   column profiles and scheduled generation.
+
+6. **Found documents can't be searched.** → **Bulk 6: full-text
+   search** over extracted text with snippet highlighting, filters
+   by language/date/template, and saved searches.
+
+7. **Documents arrive by email.** → **Bulk 7: mailbox ingestion**
+   (IMAP): fetch attachments on a schedule, OCR, route by sender/
+   subject rules, mark processed mail.
+
+8. **Usage is invisible until the bill arrives.** → **Bulk 8:
+   per-tenant quotas and metering** — pages/OCR jobs per tenant per
+   month, soft/hard limits with 80% alerts, usage API for billing.
+
+9. **Compliance audits are manual.** → **Bulk 9: audit export +
+   erasure** — signed, timestamped audit-trail export per document/
+   tenant and a GDPR-style subject erasure that redacts extracted
+   text while preserving the audit record.
+
+10. **One engine's misread becomes the record.** → **Bulk 10:
+    dual-engine voting** — run Tesseract and PaddleOCR over the same
+    page, flag field-level disagreements for review instead of
+    silently trusting one engine.
+
+## Status
+
+| Bulk | Feature | State |
+|---|---|---|
+| 1 | Scanned multi-page PDF OCR | Shipped with this change |
+| 2 | Duplicate detection | Next candidate |
+| 3 | Cross-field validation + confidence routing | Proposed |
+| 4 | Hot-folder ingestion | Proposed |
+| 5 | Accounting export (CSV/XLSX/XML) | Proposed |
+| 6 | Full-text search | Proposed |
+| 7 | Mailbox (IMAP) ingestion | Proposed |
+| 8 | Per-tenant quotas/metering | Proposed |
+| 9 | Audit export + erasure | Proposed |
+| 10 | Dual-engine voting | Proposed |
