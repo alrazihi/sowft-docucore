@@ -91,6 +91,11 @@ Implemented today:
   derived from a form template) via `POST /api/v1/accounting-export`,
   or directly from a template's processed documents via
   `GET /api/v1/accounting-export?templateId=…`.
+- **Full-text search** — `GET /api/v1/search?q=…` searches titles,
+  extracted text and persisted form fields (accent- and
+  Arabic-diacritic-insensitive) with highlighted snippets and
+  language/date/template/docType filters; saved searches can be
+  stored and re-run via `/api/v1/search/saved`.
 - **Structured field handling** — documents carry metadata, tags and
   `docType` categorization; corrections target named fields
   (e.g. `field_total`) with original-vs-corrected values preserved.

@@ -8,6 +8,21 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Bulk 6 — full-text search**
+  (`src/modules/document-repository/full-text-search.js`): search
+  over registered documents' titles, extracted text and persisted
+  form fields (`metadata.extractedFields`) with Bulk 2 folding
+  (case-, accent- and Arabic-diacritic-insensitive), AND term
+  semantics, hit-count + title-bonus + phrase-bonus scoring, and
+  word-window snippets carrying exact match offsets
+  (`snippet.matches[]`). `GET /api/v1/search?q=…` supports `lang`,
+  `dateFrom`/`dateTo` (ISO or DD/MM/YYYY), `template` (name or key),
+  `docType`, `tenantId` and `limit`/`offset` pagination; deleted
+  documents are excluded, unknown tenants return empty results.
+  Saved searches (name + query + filters, in-memory store like zone
+  sets) support create/list/delete at `/api/v1/search/saved` and
+  execution via `POST /api/v1/search/saved/:id/run`. Tests:
+  `tests/full-text-search.test.js`.
 - **Bulk 5 — accounting export**
   (`src/modules/ocr-processing/accounting-export.js`): extracted
   form fields render through a column profile (field order, headers,

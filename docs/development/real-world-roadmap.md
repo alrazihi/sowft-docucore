@@ -81,6 +81,16 @@ product can actually do today.
 6. **Found documents can't be searched.** → **Bulk 6: full-text
    search** over extracted text with snippet highlighting, filters
    by language/date/template, and saved searches.
+   **Shipped:** `src/modules/document-repository/full-text-search.js`
+   searches titles, extracted text and persisted form fields with
+   Bulk 2 folding (case/accent/Arabic-diacritic insensitive), AND
+   term semantics, hit/title/phrase scoring, and word-window snippets
+   with exact match offsets. `GET /api/v1/search?q=…` supports
+   `lang`, `dateFrom`/`dateTo`, `template` (name or key), `docType`,
+   `tenantId`, `limit`/`offset`; deleted documents are excluded.
+   Saved searches (name + query + filters) support CRUD —
+   `POST/GET /api/v1/search/saved`, `DELETE …/saved/:id` — and are runnable
+   via `POST /api/v1/search/saved/:id/run`. **Next candidate is Bulk 7.**
 
 7. **Documents arrive by email.** → **Bulk 7: mailbox ingestion**
    (IMAP): fetch attachments on a schedule, OCR, route by sender/
@@ -109,8 +119,8 @@ product can actually do today.
 | 3 | Cross-field validation + confidence routing | Shipped |
 | 4 | Hot-folder ingestion | Shipped |
 | 5 | Accounting export (CSV/XLSX/XML) | Shipped |
-| 6 | Full-text search | Next candidate |
-| 7 | Mailbox (IMAP) ingestion | Proposed |
+| 6 | Full-text search | Shipped |
+| 7 | Mailbox (IMAP) ingestion | Next candidate |
 | 8 | Per-tenant quotas/metering | Proposed |
 | 9 | Audit export + erasure | Proposed |
 | 10 | Dual-engine voting | Proposed |

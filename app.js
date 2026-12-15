@@ -19,6 +19,7 @@ const duplicatesModule = require("./src/modules/document-repository/duplicates")
 const fieldValidationModule = require("./src/modules/ocr-processing/field-validation");
 const { createHotFolderService } = require("./src/modules/ingestion/hot-folder");
 const accountingExportModule = require("./src/modules/ocr-processing/accounting-export");
+const fullTextSearch = require("./src/modules/document-repository/full-text-search");
 const reviewWorkflowModule = require("./src/modules/review-workstation/workflow");
 const { applyPostProcessing, extractEntities } = require("./src/modules/ocr-processing/postprocess");
 const { detectTextZones } = require("./src/modules/ocr-processing/zone-detect");
@@ -706,7 +707,7 @@ async function ocrPdf(filePath, lang, arabicOptions, postOptions, preprocessOpti
   return { response, metricConfidence: meanConfidence, words: allWords };
 }
 
-const api = { runOcr, extractPdfText, repairPdfXref, getScheduler, buildOcrResponse, ocrPdf, rasterizePdfPages, pdfPageCount, preprocessImage, preprocessImageWithInfo, preprocessImageBuffer, applyPostProcessing, extractEntities, detectTextZones, zonesModule, paddleModule, formTemplatesModule, fieldValidationModule, accountingExportModule, ocrHotFolderFile, getHotFolderService, ocrMetrics, requestUsage, validateProductionSecrets, registerOcrDocument, userStore };
+const api = { runOcr, extractPdfText, repairPdfXref, getScheduler, buildOcrResponse, ocrPdf, rasterizePdfPages, pdfPageCount, preprocessImage, preprocessImageWithInfo, preprocessImageBuffer, applyPostProcessing, extractEntities, detectTextZones, zonesModule, paddleModule, formTemplatesModule, fieldValidationModule, accountingExportModule, fullTextSearch, ocrHotFolderFile, getHotFolderService, ocrMetrics, requestUsage, validateProductionSecrets, registerOcrDocument, userStore };
 
 app.get("/api/v1/hot-folder/status", (req, res) => {
   const service = getHotFolderService();
@@ -771,6 +772,63 @@ app.get("/api/v1/accounting-export", async (req, res) => {
       format: req.query.format || "csv",
     });
     return sendAccountingExport(res, result, req.query.filename);
+  } catch (err) {
+    return res.status(err.status || 400).json({ error: err.message });
+  }
+});
+
+/**
+ * Full-text search (Bulk 6): run a query over one tenant's registered
+ * documents (deleted excluded inside the search module). Unknown
+ * tenants search as empty rather than erroring.
+ */
+function runDocumentSearch({ query, filters = {}, limit, offset }) {
+  const tenantId = filters.tenantId || "default";
+  const repository = documentRepoModule.repository;
+  let docs = [];
+  if (repository.getTenant(tenantId)) {
+    docs = repository.listDocuments(tenantId, { limit: 10000, offset: 0 });
+  }
+  return fullTextSearch.searchDocuments(docs, { query, filters, limit, offset });
+}
+
+app.get("/api/v1/search", (req, res) => {
+  try {
+    const filters = {};
+    for (const key of ["lang", "dateFrom", "dateTo", "template", "docType", "tenantId"]) {
+      if (req.query[key]) filters[key] = String(req.query[key]);
+    }
+    const result = runDocumentSearch({ query: req.query.q, filters, limit: req.query.limit, offset: req.query.offset });
+    return res.json(result);
+  } catch (err) {
+    return res.status(err.status || 400).json({ error: err.message });
+  }
+});
+
+app.post("/api/v1/search/saved", (req, res) => {
+  try {
+    const savedSearch = fullTextSearch.savedSearchStore.create(req.body || {});
+    return res.status(201).json({ savedSearch });
+  } catch (err) {
+    return res.status(err.status || 400).json({ error: err.message });
+  }
+});
+
+app.get("/api/v1/search/saved", (req, res) => res.json({ savedSearches: fullTextSearch.savedSearchStore.list() }));
+
+app.delete("/api/v1/search/saved/:id", (req, res) => {
+  if (!fullTextSearch.savedSearchStore.remove(req.params.id)) {
+    return res.status(404).json({ error: `Saved search '${req.params.id}' not found` });
+  }
+  return res.status(204).send();
+});
+
+app.post("/api/v1/search/saved/:id/run", (req, res) => {
+  const savedSearch = fullTextSearch.savedSearchStore.get(req.params.id);
+  if (!savedSearch) return res.status(404).json({ error: `Saved search '${req.params.id}' not found` });
+  try {
+    const result = runDocumentSearch({ query: savedSearch.query, filters: savedSearch.filters });
+    return res.json({ savedSearch, ...result });
   } catch (err) {
     return res.status(err.status || 400).json({ error: err.message });
   }
